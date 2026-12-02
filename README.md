@@ -18,7 +18,7 @@ Clickable prototype for flow review: https://sivapolu.github.io/hwpl-crm-prototy
 
 ## Status
 
-Phase 0 (foundation) in progress: project setup done. Build order is in `docs/SPEC.md` section 22.
+Phase 0 (foundation) in progress: project setup and sign-in done. Build order is in `docs/SPEC.md` section 22.
 
 ## Run it locally
 
@@ -32,3 +32,21 @@ php artisan test
 ```
 
 For local work without SQL Server, set `DB_CONNECTION=sqlite` in `.env`.
+
+## First users
+
+Until the Admin screens exist, create users on the server. Create the reporting line from the top: the NSM, then the RMs, then their Sales Execs.
+
+```bash
+php artisan crm:create-user nsm@healthwareindia.com "Rajiv Menon" NSM
+```
+
+```bash
+php artisan crm:create-user meera.nair@healthwareindia.com "Meera Nair" RM --manager=nsm@healthwareindia.com
+```
+
+```bash
+php artisan crm:create-user anand.rao@healthwareindia.com "Anand Rao" EXEC --manager=meera.nair@healthwareindia.com --slp=12
+```
+
+Each command prints a temporary password once. At first sign-in the user sets up an authenticator app (Google or Microsoft Authenticator); after that, every sign-in asks for its 6-digit code.

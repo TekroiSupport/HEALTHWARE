@@ -3,33 +3,38 @@
 namespace Tests\Feature;
 
 use App\Domain\Identity\Role;
+use App\Http\Middleware\EnsureTwoFactorPassed;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AppFrameTest extends TestCase
 {
-    public function test_home_renders_with_no_menu_for_a_guest(): void
+    use RefreshDatabase;
+
+    private function signedIn(Role $role): static
     {
-        $this->get('/')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Home')
-                ->where('nav', [])
-                ->where('auth.user', null)
-                ->where('menuKey', 'home'));
+        $user = User::factory()->role($role)->withTwoFactor()->create(['name' => 'Anand Rao']);
+
+        return $this->actingAs($user)->withSession([EnsureTwoFactorPassed::SESSION_KEY => true]);
+    }
+
+    public function test_a_guest_is_sent_to_sign_in(): void
+    {
+        $this->get('/')->assertRedirect('/login');
+        $this->get('/coming-soon/universe')->assertRedirect('/login');
     }
 
     public function test_a_signed_in_user_gets_the_menu_of_their_role(): void
     {
-        $user = new User(['name' => 'Anand Rao']);
-        $user->setAttribute('role', Role::Exec->value);
-
-        $this->actingAs($user)
+        $this->signedIn(Role::Exec)
             ->get('/')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
+                ->component('Home')
                 ->where('auth.user.roleLabel', 'Sales Exec')
+                ->where('menuKey', 'home')
                 ->has('nav', 18)
                 ->where('nav.0.label', 'Home')
                 ->where('nav.0.href', '/')
@@ -39,7 +44,8 @@ class AppFrameTest extends TestCase
 
     public function test_coming_soon_shows_the_menu_label(): void
     {
-        $this->get('/coming-soon/universe')
+        $this->signedIn(Role::Rm)
+            ->get('/coming-soon/universe')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('ComingSoon')
@@ -49,6 +55,6 @@ class AppFrameTest extends TestCase
 
     public function test_coming_soon_rejects_an_unknown_key(): void
     {
-        $this->get('/coming-soon/not-a-module')->assertNotFound();
+        $this->signedIn(Role::Exec)->get('/coming-soon/not-a-module')->assertNotFound();
     }
 }
