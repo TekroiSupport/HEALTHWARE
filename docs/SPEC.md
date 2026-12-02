@@ -1,0 +1,528 @@
+# Healthware CRM — Build Specification (v1, 2 Dec 2026)
+
+CRM front end for Healthware Pvt Ltd (HWPL) on SAP Business One (MS SQL Server, company `HWPL_Live`).
+Audience: TEKROI developers and Claude Code sessions working in parallel. Every module builds against this one file.
+
+**Sources, in order of authority:**
+1. `docs/source/Requirements_of_CRM_v3.docx`: HWPL's requirements, revised v3 (a Markdown copy is next to it).
+2. `docs/source/HWPL_CRM_Workflow_Explorer_v3.html`: the workflow spec built from those requirements. It holds the steps, gates, approvals, status models, data ownership and report list.
+3. The clickable prototype (github.com/sivapolu/hwpl-crm-prototype): screen layout and wording only. Its data is made up.
+
+If this file and a source disagree, raise it in the pull request rather than choosing silently. Items marked **[decision]** follow the default in section 18 until HWPL decides otherwise.
+
+---
+
+## 1. Ground rules
+
+1. **Reads are SQL, writes are Service Layer.** The app never writes to SAP tables. All SAP reads are `SELECT ... WITH (NOLOCK)` through a read-only login.
+2. **Every SAP write goes through one queue** (section 6). No screen or controller calls Service Layer.
+3. **SAP stays the system of record** for business partners, items, prices, MSP, cost, stock, orders, deliveries, serials, invoices, receipts and installed base. The CRM owns leads, opportunities, quotation versions before issue, activities, events, demos, targets and forecasts (section 5).
+4. **Nothing is added inside `HWPL_Live`** except UDFs, UDTs and UDOs listed in `sap-setup/manifest.json` and the duplicate check in `SBO_SP_TransactionNotification`.
+5. **Data scope is enforced in the API**, never only in the UI (section 3.2).
+6. **Business rules are pure functions** in `app/Domain/` with unit tests for every branch: discount bands, MSP routing, forecast month, demo availability, stage gates, status transitions, duplicate matching and data scope.
+7. **No AI model in a decision path.** AI features draft text (follow-up messages, summaries) for a person to approve. They never approve, price, route or post anything.
+8. **Data capture uses controlled lists.** Every field the requirements list as standardised is a dropdown backed by the lookup master (section 4.4). Free text only in Remarks.
+
+## 2. Architecture
+
+```
+Browser: web app (desktop)   ┐
+Browser: field app (PWA)     ┴─>  Laravel API  ─>  CRM_APP database (SQL Server, same instance or beside it)
+                                               ─>  HWPL_Live, read-only SQL (dashboards: read replica when available)
+                                  Queue worker ─>  Service Layer (https://<server>:50000/b1s/v1)
+                                  Scheduler    ─>  SAP cache sync, reminders, inactivity scan, forecast freeze, reconciliation
+                                  Notifier     ─>  email (SMTP), WhatsApp Business API, in-app / push
+```
+
+- Stack: **Laravel 13, PHP 8.3, Inertia + Vue 3, SQL Server** (`pdo_sqlsrv`), the same as Bonton POS so code and conventions carry over.
+- The field app is the same codebase served as a PWA with phone layouts (360 px and 390 px wide). It must work with poor signal: queue visit logs, leads and activities locally and sync when back online (section 14).
+- Publish over HTTPS through a Cloudflare tunnel. Never expose 1433 or 50000.
+- Service Layer: pool of 4 logged-in sessions, reuse `B1SESSION` + `ROUTEID`, re-login on 401 and retry once. Never log in per request.
+- Dashboards read a read-only replica of `HWPL_Live` when one exists, so heavy reports never slow SAP. Until then, they read `HWPL_Live` with `NOLOCK` and a 30-second query timeout.
+
+### 2.1 SAP cache in CRM_APP (refreshed by the scheduler)
+
+| Table | Source | Columns | Refresh |
+|---|---|---|---|
+| `sap_items` | OITM, ITM1, OITB | ItemCode, ItemName, part number (`SuppCatNum`), principal (item group or `U_PRINCIPAL`), model, MRP price list, MSP (`U_MSP`), is ultrasound (`U_ISULTRASOUND`), serial managed, active | every 15 min by UpdateDate/UpdateTS |
+| `sap_related_items` | UDT `@HW_RELITEM` + sales BOM (OITT/ITT1) | main ItemCode, related ItemCode, relation type (accessory, consumable, compatible), sort | every 15 min |
+| `sap_bps` | OCRD (types C and L) | CardCode, CardName, CardType, GSTIN, phones, email, city, state, `U_REGION`, `U_CLUSTER`, sales employee | every 5 min |
+| `sap_sales_employees` | OSLP | SlpCode, SlpName, active | hourly |
+
+Never cached: stock (`OITW`), item cost, receivables, open orders, invoices. Read them live.
+
+## 3. Users, roles and data scope
+
+### 3.1 Roles
+
+| Code | Role | Main work |
+|---|---|---|
+| `EXEC` | Sales Exec | leads, accounts, opportunities, quotations, demos, activities, own reports |
+| `RM` | Regional Manager | assigns leads, approves discounts and MSP deviations, sets targets, team reports |
+| `NSM` | National Sales Manager | final MSP/discount approval with GM, targets, national reports |
+| `SUPPORT` | Sales Support | discount approvals above the top band, sales orders from PIs, failed postings |
+| `MKT` | Marketing | events, lead capture and bulk upload |
+| `DEMOAPP` | Demo Approver | approves demo bookings, allocates the Clinical Apps Engineer, edits demo BOM |
+| `CAE` | Clinical Apps Engineer | demos, training, feedback reports |
+| `WH` | Logistics & Warehouse | demo dispatch and returns, delivery serials, installation |
+| `REG` | Regulatory (PCPNDT) | PCPNDT clearance for ultrasound movement |
+| `FIN` | Finance | customer BP approval, credit holds, month-end lock, travel expense source |
+| `PURCH` | Purchase | principal order forecast |
+| `DEALER` | Dealer (external) | dealer orders, end-user POs, secondary sales, leads to Healthware, service requests |
+| `ADMIN` | CRM Admin | users, masters, settings, re-post failed records. **No sales transactions.** |
+
+A user has one primary role and may hold extra approver roles (for example an RM who is also `DEMOAPP`). Approver roles add permissions; they never widen data scope.
+
+### 3.2 Data scope (enforced in the API)
+
+| Level | Who | Sees |
+|---|---|---|
+| Own (I) | `EXEC`, `CAE` | records they own, plus accounts in their assigned clusters |
+| Team (T) | `RM` | everything owned by their reporting line, in their regions |
+| National (N) | `NSM`, `SUPPORT`, `FIN`, `PURCH`, `ADMIN` | everything; reports drill NSM → RM → Exec → transaction |
+| Dealer | `DEALER` | only their own BP's orders, POs, serials, leads and service requests |
+
+- The reporting hierarchy (Exec → RM → NSM) lives in CRM_APP and maps each user to an `OSLP` sales employee.
+- Scope comes from the logged-in user. Any owner, region or cluster sent by the browser is a filter **inside** the user's scope, never a widening of it.
+- **GM and item cost are visible to NSM only** [decision D5]. They are removed from API responses for every other role, not just hidden in the UI.
+- **MSP is visible on screen to eligible roles only** [decision D3]. Printed quotations show MRP and net price, never MSP.
+- Tests: one test per scoped read asserting another team's record returns 404; one test per GM/cost field asserting it is absent for non-NSM roles.
+
+### 3.3 Region and Cluster
+
+Every lead, account and BP carries **both a Region and a Cluster** (v3 requirement). They drive lead routing, data scope and every report filter.
+
+- Masters: `regions`, `clusters` (belongs to a region), `pin_cluster_map` (PIN code or city → cluster) [decision D2].
+- Region and Cluster are copied to the SAP BP as `U_REGION` and `U_CLUSTER`.
+- Changing Region or Cluster on an existing account needs RM approval, because it moves the account between teams in every report.
+
+### 3.4 Sign-in
+
+- Staff: email + password with a mandatory second factor (TOTP or OTP to the registered mobile). Session timeout 12 hours on web, 30 days on a registered phone with app lock.
+- Dealers: separate sign-in, OTP to the registered mobile.
+- `ADMIN` is blocked (HTTP 403, before validation) on every endpoint that creates or changes a sales record: lead, account, opportunity, quotation, approval decision, demo, activity, order. Admin may change masters and settings, and re-post failed queue jobs.
+
+## 4. Masters
+
+### 4.1 From SAP (read-only in the CRM)
+
+Items, sales BOMs, price lists (MRP), MSP, item cost, BPs, sales employees, warehouses, stock, equipment cards (`OINS`).
+
+### 4.2 Owned by the CRM (edited by Admin, audited)
+
+| Master | Notes |
+|---|---|
+| Principals | name, SAP item group link, discount policy (4.3), T&C text for quotation print |
+| Regions, Clusters, PIN map | section 3.3 |
+| Users and hierarchy | role, extra approver roles, manager, regions/clusters, OSLP code, active |
+| Approval matrix | section 9.4 |
+| Incentive rules | per HWPL policy [decision D13] |
+| Demo units | serial number, item, demo warehouse, ultrasound flag, status, current location |
+| Feedback form | questions for demo feedback [decision D11] |
+| Lookup lists | 4.4 |
+
+### 4.3 Principal discount policy
+
+Each principal has an ordered list of bands: upper limit % and the approver role for that band. Example (Richard Wolf):
+
+| Discount on a line | Approver |
+|---|---|
+| up to 15% | none, the Sales Exec applies it |
+| above 15% up to 30% | `RM` (Sales Manager) |
+| above 30% | `SUPPORT` |
+
+A principal with no bands configured **cannot issue** a discounted quotation: the screen says so and names Sales Support as the owner [decision D6].
+
+### 4.4 Lookup lists (dropdowns)
+
+One table `lookups (list, code, label, sort, active)`. Lists needed by v1:
+
+`lead_source`, `product_category`, `specialty`, `lead_status`, `qualification_status`, `cold_call_reason`, `call_outcome`, `next_action`, `communication_type`, `closure_reason`, `account_classification` (Individual, Corporate, Government, Trust, Medical College), `loss_reason` (Lost to Competitor, Budget Constraint, Requirement Cancelled, Customer Deferred Purchase, Technical Requirement Not Met, Pricing Issue, Product Unavailability, Procurement Decision, Other), `competitor`, `robotic_competitor` (Medbot, DV, CMR, SSI, Edge, Kangduo), `city_type` (T1, T2, T3), `doi_curve` [decision D10], `rating_lmh` (Low, Medium, High), `forecast_status` (Expected, Likely, Not expected, Deferred, Cancelled), `activity_type` (Appointment, Call, Meeting, Follow-up, Demo, Site visit, Other), `event_type`, `equipment_status`, `quote_category`.
+
+Codes are stable and used in code and reports; labels can be renamed by Admin. "Other" in any list makes Remarks mandatory.
+
+## 5. Data ownership
+
+| Data | Master | SAP object | Sync |
+|---|---|---|---|
+| Lead (before first quotation) | CRM | none | not synced |
+| Region and Cluster | CRM | OCRD `U_REGION`, `U_CLUSTER` | CRM → SAP |
+| Lead BP for quotation | SAP | OCRD type L | CRM → SAP on first quotation |
+| Customer and dealer BP | SAP | OCRD type C | Finance approves (section 8.2) |
+| Contacts and doctors | CRM | OCPR | CRM → SAP for contacts on a BP |
+| Items, BOM, price lists, MRP | SAP | OITM, OITT, ITM1 | SAP → CRM, 15 min |
+| MSP | SAP | OITM `U_MSP` | SAP → CRM |
+| Item cost for GM | SAP | OITM / OITW cost | read live, NSM only |
+| Opportunities, incl. robotic | CRM | CRM id on OQUT, ORDR | link only |
+| Quotation versions and categories | CRM | OQUT (issued versions only) | CRM → SAP on issue |
+| Sales order | SAP | ORDR copied from OQUT | CRM → SAP |
+| Delivery, serials, invoices, credit notes | SAP | ODLN, OSRN, OINV, ORIN | SAP → CRM |
+| Receivables, advances | SAP | OINV, ORCT, ODPI | SAP → CRM |
+| Installed base | SAP | OINS | both ways (installation report) |
+| Demo booking and feedback | CRM | demo DC in ODLN | CRM → SAP on dispatch |
+| Targets, incentives, forecasts | CRM | none | actuals read from SAP |
+| Reporting hierarchy | CRM | OSLP mapping | CRM |
+
+## 6. Posting queue (every SAP write)
+
+Table `crm_queue`: `id, uuid, user_id, doc_type, record_type, record_id, record_version, payload_json, depends_on, status (pending|posting|posted|failed), attempts, sap_docentry, sap_docnum, error, created_at, posted_at`.
+
+- The screen saves to CRM_APP and inserts a queue job in the same transaction, then returns. The user keeps working.
+- **Idempotency key** = record id + version, stored on the SAP document as `U_CRMUUID`. Before posting, the worker checks by SQL whether that UUID already exists in the target table. `SBO_SP_TransactionNotification` rejects a second document with the same `U_CRMUUID`.
+- Retries: 3 attempts with back-off on network, 5xx and session errors. A business error (4xx with an SAP message) goes straight to `failed` with SAP's `message.value` stored verbatim.
+- Jobs for the same record are serialised. A job with `depends_on` waits for its parent and substitutes the parent's DocEntry (for example a quotation waits for its lead BP).
+- **A record with a failed job cannot move stage** until the job posts. The owner fixes the data; Admin or Support re-posts.
+- **Not yet posted / Failed** screen for owners, Support and Admin. Mandatory for go-live.
+- After a successful post the app re-reads the document by SQL to show DocNum and totals exactly as SAP stored them.
+
+Documents the CRM posts: BP (create lead BP, update Region/Cluster/contacts, convert L → C), Sales Quotation (OQUT), Sales Order (ORDR, from the quotation), demo delivery (ODLN to the demo warehouse/customer) and demo return, equipment card update (OINS) with installation details, and activity attachments where a document must sit in SAP. One payload mapper per document in `app/Sap/Payloads/`, each with a snapshot test.
+
+## 7. Selling flow
+
+`Marketing event / lead source → Lead capture → Region allocation → RM assigns → Sales Exec → Hospital and doctor profiling → Qualification → Opportunity → Activities / Demo / Quotations → Win / Loss → Order in SAP → Invoice and reconciliation`
+
+### 7.1 Lead and cold call
+
+Statuses: `New → Assigned → Contacted → Profiled → Qualified | Cold Call → Converted | Closed`. Cold Call → Contacted to re-engage. Closed → Assigned to reopen (RM only).
+
+1. **Capture.** Mandatory: name, mobile or email, city, lead source, product interest, Region, Cluster. Optional: event, organisation, specialty, remarks.
+2. **Duplicate check before save**, on normalised mobile, email, GSTIN, and hospital name + city, across CRM leads, CRM accounts and SAP BPs. A match shows the existing record; saving anyway needs a reason.
+3. **Assignment.** RM assigns to a Sales Exec. The Exec is notified in the app, by email and on WhatsApp. An assignment unread for 24 h escalates to the RM. Every assignment is logged: date, RM, Exec, reason, current owner.
+4. **Initial call.** Activity with date, time, contact person, communication type and outcome (all dropdowns) and next action, with a pop-up reminder.
+5. **Profiling.** Organisation, contact details, specialty/department, product category, source, location, basic profile, current requirement.
+6. **Qualification.** Qualified → convert to opportunity (7.3). Not qualified → Cold Call with a mandatory reason, remarks if Other, and either a follow-up date or a closure reason.
+7. **Follow-up.** Follow-up date in the future; the lead is reassessed at the next interaction and can be re-qualified.
+8. **Closure** with a closure reason. All activities stay for reporting.
+
+The lead source and event are kept on the lead and copied to the opportunity, so conversion can be reported by source at every stage.
+
+### 7.2 Marketing events and lead routing
+
+- Event: name, type, date(s), location, organiser, products featured, cost. An event must exist before leads can be tagged to it. Events show on the events calendar.
+- Lead capture at the stall (field app) or bulk upload after the event. Bulk upload validates every row, runs the duplicate check, and returns rejected rows with reasons.
+- Region and Cluster are set from PIN code or city using `pin_cluster_map`. Unresolved rows go to a Sales Ops queue.
+- RM assigns; reassignment in the same region needs a reason; reassignment to another region needs both RMs to approve.
+- Event report: leads assigned, qualified, opportunities, quotations, orders won and lost, value, cost per lead and per order.
+
+### 7.3 Opportunity, stages A to F
+
+Each opportunity holds: account, contact(s), principal, channel (direct or dealer), lead source, event, expected value, expected close date, probability, and **BOM lines with quantity**. The BOM changes until the order is final; every change is versioned for the BOM tracker report.
+
+| Stage | Meaning | Gate to enter |
+|---|---|---|
+| A Prospect | requirement identified | account linked, Region and Cluster set, contact linked, principal, BOM lines with quantity, expected value and close date |
+| B Demo | demo requested or done (may be skipped) | approved demo booking linked |
+| C Quotation / budget evaluation | quotations being issued | at least one Budgetary or Discounted quotation |
+| D Negotiation | moved to procurement | approved, unexpired Discounted quote or PI; item forecast status filled on every line |
+| F Order | customer PO received | customer PO uploaded; dealer and end user set for dealer sales; SAP sales order number returned |
+| E Lost / Cancelled | no longer active | loss reason; competitor if lost to one; remarks if Other |
+
+- Any open stage can move to E. Reopening E or F needs RM approval with a reason.
+- Gates are one pure function `StageGate::check(opportunity, targetStage): list of missing items`. The screen shows the missing items; the API refuses the move with the same list.
+
+### 7.4 Robotic system opportunity, stages C1 to C5
+
+Used for robotic surgery systems (for example MicroPort Toumai). Same opportunity record with `pipeline = robotic`.
+
+| Stage | Gate to enter |
+|---|---|
+| C1 Lead | product/system, account and HCP, country, city, city type, hotspot, Region, Cluster, leader, account type |
+| C2 Prospect | surgeon discussion or presentation logged; user, influencer, gatekeeper and decision maker named; competition recorded; risk appetite and financial capability rated |
+| C3 Mentally convinced | demo, case video or CoE visit logged; DoI curve set; confirmed by the Sales Exec |
+| C4 Stakeholder negotiations | negotiations with surgeon, purchase and finance logged; probability and month of purchase set; discounted quote issued |
+| C5 Close | PO uploaded and 10% advance received in SAP |
+
+Robotic fields: product/system, account, HCP, country, city, hotspot (Y/N), city type, Region, Cluster, leader, competition (multi-select), account type, DoI curve, risk appetite, financial capability, stage, probability (default by stage [decision D9], editable), month of purchase, user, influencer, gatekeeper, decision maker (contact lookups), remarks.
+
+### 7.5 Win and loss
+
+- **Win:** order reference, value, items, quantity, principal, customer/dealer, expected invoicing. Requires the SAP sales order number.
+- **Loss:** reason from the list, competitor if lost to one, remarks if Other.
+- Reports by lead source, reason, competitor, model, Region and Sales Exec.
+
+## 8. Accounts, doctors and BPs
+
+### 8.1 Account profile (hospital)
+
+- Search before create across CRM accounts and SAP BPs on name, city, GSTIN and phone. Create only on no match or with a stated reason.
+- Basic: name, full address, city, state, Region, Cluster, phones, emails, website. Address, city, Region and Cluster mandatory.
+- Classification: Individual, Corporate, Government, Trust, Medical College.
+- Departments: per department, the doctors (name, contact number, number of cases), number of beds, number of OTs and the equipment list. At least one department with a doctor.
+- Contacts: decision makers, procurement and administration. **Doctors are a separate master** so one doctor can link to many hospitals.
+- Consent per contact and channel (WhatsApp, email) is recorded (DPDP Act 2023). No message goes to a contact without consent for that channel.
+- Equipment: own installed base from SAP equipment cards (`OINS`, read-only), competitor equipment entered in the CRM: product, principal/brand, model, part number, own or competitor, installation date, age, quantity, location/department, status, warranty, AMC.
+- Procedure profile: OTs, specialties, procedure volumes, key procedures, potential requirements.
+- **SAP financials, read-only:** purchase history, previous and open orders, outstanding receivables with ageing, invoicing history.
+- Account 360 shows all of the above plus opportunities, quotations, activities, demos and service history on one screen.
+- Account tiering (A/B/C) is **not** in scope (removed in v3).
+
+### 8.2 BP creation in SAP
+
+1. A lead lives only in the CRM.
+2. On the first quotation, the CRM creates a **lead-type BP** (OCRD `CardType = L`) with Region and Cluster, so the quotation can post.
+3. Before the first order, the Exec raises a **customer creation request**: GSTIN, PAN, billing and shipping addresses, payment terms, documents. GSTIN and PAN are validated by format and checksum.
+4. **Finance approves or rejects** with remarks. On approval the queue converts the BP to `CardType = C`.
+5. Legal fields change only through Finance. Region/Cluster change needs RM approval.
+
+## 9. Quotation, discount and MSP
+
+### 9.1 Categories and versions
+
+- A quotation belongs to one opportunity and is linked to the principal, customer or dealer, items and BOM.
+- Categories in order: **Budgetary Quote → Discounted Quote 1, 2, … → Proforma Invoice → Order**. A PI needs an approved Discounted quote before it.
+- Each category step or change is a new **version**; history is kept; the latest live version is clearly marked.
+- Version statuses: `Draft → Pending RM → Pending NSM → Approved → Issued → Superseded | Expired | Accepted`. Any edit after approval creates a new Draft version. Approvals are bound to the version they were given on.
+- Price list, MRP and MSP are fetched from SAP and **frozen on the version** when it is created.
+
+### 9.2 Lines
+
+Each line: item, part number, quantity, MRP (list price), discount %, discount amount, net selling price, MSP (screen only, eligible roles), approval status. For dealer sales, two prices per line: dealer selling price and end-user selling price.
+
+**Related items:** selecting a main item (for example Logic 4K, Delta III Pro) shows its accessories, consumables and compatible items from `sap_related_items` for one-click add.
+
+### 9.3 Approval routing (pure function `QuoteApproval::route(version, policy, settings)`)
+
+1. For each line, find the discount band from the principal's policy. The highest band across lines sets the discount approver.
+2. Any line with net price below MSP needs **MSP approval**. The variance from MSP and a mandatory reason are recorded per line.
+3. **RM** reviews, seeing MSP per line. RM can approve, reject, send back, or forward to NSM when more discount is needed. If the deviation is beyond the RM's limit [decision D4], it must go to NSM.
+4. **NSM** reviews, seeing MSP and **GM** for the quotation, and approves, rejects or sends back.
+5. A quotation cannot be issued while any approval is pending.
+6. The Exec is notified as soon as a version is approved, rejected or sent back. Pending approvals escalate after the time in the approval matrix [decision D8].
+
+The approval screen (web and mobile) shows: customer/dealer, opportunity, principal, items, quantity, list price, discount, MSP, proposed price, total deal value, margin (NSM only), reason, and the previous version for comparison. Actions: Approve, Reject, Send back for revision. Approvers can act from the phone without the desktop app.
+
+Recorded for every MSP exception: MSP, proposed price, variance, reason, approver, remarks, date/time, status. These rows feed the MSP deviation report.
+
+### 9.4 Approval matrix
+
+| Event | Trigger | Approver | Escalates after |
+|---|---|---|---|
+| Line discount | band per principal | as configured (example: RM above 15%, Support above 30%) | 24 h |
+| Price below MSP | net < MSP on any line | RM (sees MSP) | 24 h |
+| Further discount | RM forwards or limit exceeded | NSM (sees MSP and GM) | 24 h |
+| New customer or dealer BP | first order for a lead BP | Finance | 48 h |
+| Region or Cluster change on a BP | any | RM | — |
+| Credit hold | over limit or overdue AR | Finance | 24 h |
+| Demo booking or extension | every request | Demo Approver | 24 h |
+| Lead reassignment across regions | any | both RMs | 48 h |
+| Reopen won or lost opportunity | any | RM | — |
+
+Escalation timings are proposals [decision D8]; they live in the approval matrix master, not in code.
+
+### 9.5 Issue and print
+
+- Issued PDF: principal T&C, MRP and net price only. **Never MSP, cost or GM.** Draft PDFs are watermarked "Not valid".
+- On issue, the version posts to SAP as a Sales Quotation (OQUT) with `U_CRMUUID`, `U_CRMOPP`, `U_CRMVER` and `U_QCAT`.
+- Quotations can be sent by email or WhatsApp from the CRM to a contact with consent.
+
+## 10. Forecast for principal POs
+
+- **Rule (pure function `ForecastMonth::for(documents, today)`):** take the most advanced live document on the opportunity:
+  - Proforma Invoice → current month
+  - latest Discounted Quote → next month
+  - Budgetary Quote only → the month after next
+  - none → not in the forecast
+- Only the latest version per opportunity counts. Lines come from that document: item, part number, quantity, value, principal, customer/dealer, probability.
+- The Sales Exec sets a **forecast status per line**: Expected, Likely, Not expected, Deferred, Cancelled.
+- **Commit** = Expected + Likely. **Best case** = Commit + Not expected. Deferred and Cancelled are excluded. RM may override a line's status, with the override logged.
+- **Principal Order Forecast:** by principal, item and month, quantity and value; Own, Team and National views. Purchase sees it netted against available stock (`OITW`) and open principal POs (`OPOR`) to give the quantity to order.
+- The forecast is **snapshotted and locked on the 1st of each month** for forecast vs actual.
+
+## 11. Demos
+
+### 11.1 Booking rules (pure function `DemoAvailability::check(unit, request, bookings, today)`)
+
+- Demo units are booked **by serial number**.
+- **Ultrasound:** the start date must be at least 3 days from today. Other products: no lead time.
+- A booked unit is blocked from the start date to **end date + 7 days**. No overlap is allowed.
+- An extension moves the end date; the block becomes new end + 7 days.
+- When the unit is **returned to the warehouse**, it is released immediately.
+- If a unit is not returned after end + 7, future bookings may be accepted but **dispatch is blocked** until it is back [decision D7].
+- A clash shows who holds the unit, where it is, and the next free date.
+
+### 11.2 Flow
+
+`Requested → Approved → PCPNDT pending (ultrasound) → Dispatched → At site → Returned → Feedback done → Closed`; Requested or Approved → Cancelled.
+
+1. Exec requests from the opportunity: product, serial, dates, site, BOM, reason.
+2. Demo Approver approves or rejects, **allocates the Clinical Apps Engineer**, and may change the engineer or the BOM.
+3. On approval, the requester, engineer, Logistics and Warehouse are notified by email and in the app.
+4. **Ultrasound:** PCPNDT documents are mandatory before movement. Regulatory clears with attachments; all stakeholders are notified.
+5. Warehouse dispatches: demo delivery posted in SAP. Return posts the return and releases the unit.
+6. The engineer's report and the **customer feedback form** are mandatory to close.
+
+Reports: demos scheduled and done by team member and model; demo-to-order conversion by product and branch; cost per demo.
+
+## 12. Dealer sales and serial traceability
+
+- Chain: **Principal → Healthware → Dealer → End User.** For a dealer sale, both the dealer and the end user are mandatory.
+- Dealer order: multi-line, with the dealer's PO. Healthware approves, then it becomes a SAP sales order with dealer and end-user references.
+- Record and link: dealer PO and end-user PO(s) with numbers, dates, quantities and files; dealer selling price and end-user selling price; item/part number; serials supplied; delivery; installation and installation report; related quotation and opportunity.
+- One dealer order can serve many end-user POs, and one end-user PO can be served by several dealer orders. **Linked quantity can never exceed the dealer order quantity.**
+- Serials come from the SAP delivery (`ODLN`, `OSRN`) and are allocated to end-user lines. The installation report is uploaded against the transaction and the equipment card (`OINS`) is updated.
+- **Trace search** by dealer, end user, dealer PO, end-user PO, order, item/part number, serial or installation report shows the full chain `Opportunity → Quotation → Dealer PO → End-user PO → Order → Delivery → Serial → Installation` with both prices.
+- **Dealer portal** (prototype): home, dealer price list (transfer price and MRP), orders and end-user POs, secondary sales, serial traceability, leads to Healthware, service requests, library (price lists and competitor sheets hidden from dealers).
+
+## 13. Order to cash (in SAP)
+
+1. Customer PO uploaded. PO value must match the approved PI within a tolerance [setting]. Robotic: 10% advance also required.
+2. BP must be a customer (type C); otherwise the customer creation request (8.2) starts.
+3. Credit check on credit limit and overdue receivables. Over limit → Finance hold.
+4. Sales order **copied from the approved PI** in SAP, so prices cannot drift. The SAP-side check rejects any line below MSP without an approval id.
+5. Ultrasound: PCPNDT clearance before delivery.
+6. Delivery with serials, installation, invoice and receipts happen in SAP. The CRM reads them back.
+7. Dashboards update orders booked, billed, revenue, GM, AR and target achievement.
+
+## 14. Activities, reminders and follow-ups
+
+- Calendar and list views for appointments, calls, meetings, follow-ups, demos, site visits and other activities. Each activity links to at least one of lead, opportunity, account, contact or doctor.
+- Statuses: `Planned → Completed | Rescheduled | Cancelled`; a Planned activity past its date shows as **Overdue** on the manager's dashboard.
+- Completing needs an outcome and, if the next action is not None, a follow-up date. Demos need the feedback form.
+- **Pop-up reminders** in the app for next actions, plus email and WhatsApp reminders.
+- **Visit check-in** on the field app records GPS and time; distance feeds travel expenditure [decision D12].
+- **Week plan:** the Exec plans the week's visits by cluster; the RM approves before Monday; plan vs actual is reported.
+- **Implicit follow-up:** a nightly job finds leads and opportunities with no activity for N days (setting per stage) and **drafts** an email, WhatsApp message, call reminder or meeting request using the last interaction, stage, latest quotation, requirement, pending action, expected close date and previous messages. The Exec reviews, edits and approves before anything is sent; dismissing needs a reason; an ignored draft escalates to the RM. Sending logs the activity and schedules the next follow-up.
+- **Offline:** the field app keeps today's plan, Account 360 for planned accounts, pinned library items and new entries on the phone, and syncs when back online. Conflicts are shown to the user, never silently overwritten.
+
+## 15. Targets and incentives
+
+- RM and NSM set targets per Sales Exec and period: value, and by principal by quantity and value. **Read-only for the Exec.**
+- Achievement from SAP: revenue = AR invoices minus credit notes, net of GST, by posting date and sales employee (`OINV`, `ORIN`); orders booked from `ORDR`.
+- Target vs booked vs billed by principal and model, in real time.
+- Incentive accrued to date from the configured rules [decision D13].
+- Targets, forecasts and accruals lock at month end (Finance).
+
+## 16. Reports and dashboards
+
+Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, drilling NSM → RM → Exec → transaction. All reports filter by period, Region, Cluster, principal and model; export to Excel and PDF; can be pushed to mobile daily, weekly or monthly. Every revenue figure reconciles to SAP B1. GM is shown to NSM only.
+
+| # | Report | Access | Source |
+|---|---|---|---|
+| R01 | Target vs achievement (qty and value) | ITN | CRM targets; SAP OINV, ORIN, ORDR |
+| R02 | Target by principal (qty and value) | ITN | CRM |
+| R03 | Sales by model: booked, billed, advance prospects, lost | ITN | SAP ORDR, OINV; CRM |
+| R04 | Revenue with item detail, net of tax | ITN | SAP OINV/INV1, ORIN/RIN1 |
+| R05 | GM by invoiced transactions | N | SAP OINV/INV1 with cost |
+| R06 | Open quotations at PI level (NSM also GM) | TN | CRM; SAP OQUT |
+| R07 | Overall open quotations: PI + latest discounted (NSM also GM) | TN | CRM |
+| R08 | MSP deviation | ITN | CRM approvals |
+| R09 | Approvals pending and turnaround | TN | CRM approvals |
+| R10 | Prospect staging A to F | ITN | CRM |
+| R11 | Robotic opportunity report C1 to C5 | ITN | CRM |
+| R12 | Prospect BOM tracker across versions | ITN | CRM |
+| R13 | Principal order forecast | ITN | CRM; SAP OITW, OPOR |
+| R14 | Forecast vs actual | TN | CRM snapshots; SAP |
+| R15 | Lead funnel by source, conversion %, lost reasons, leads by source at every stage | ITN | CRM |
+| R16 | Lead vs opportunities | ITN | CRM |
+| R17 | Assigned leads by event, lead-to-order per event | ITN | CRM |
+| R18 | Cold calls (drill-down) | ITN | CRM |
+| R19 | Win and loss analysis | ITN | CRM |
+| R20 | Demos scheduled and done, feedback, demo-to-order | ITN | CRM; SAP demo DCs |
+| R21 | Events calendar | ITN | CRM |
+| R22 | Activity report: planned vs done, overdue | ITN | CRM |
+| R23 | Total travel expenditure | ITN | CRM visit log or expense system |
+| R24 | AR due and ageing | ITN | SAP OINV, ORCT |
+| R25 | Incentive accrued | IT | CRM rules on SAP actuals |
+| R26 | Installations by BP code (age, warranty, AMC) | ITN | SAP OINS |
+| R27 | AMC and warranty renewals due | ITN | SAP OINS |
+
+**Dashboards:**
+- **Sales Exec:** target vs achievement by principal; booked, billed, lost, advance prospects by model; pipeline by stage (A–F, C1–C5); open quotations and PIs; own MSP deviations; today's and overdue activities; demos; cold calls and lead-to-opportunity; AR due; travel; incentive.
+- **RM:** team target vs achievement with drill to each Exec; open PI revenue with drill to PIs; overall open quotations; region MSP deviation with drill to transactions; approvals waiting; team pipeline and stage movement; lead funnel by source and leads by event; demos by member and model; cold calls; team AR and travel.
+- **NSM:** national target vs achievement by manager; GM by invoiced transactions; open PI revenue and GM; overall open quotations revenue and GM; MSP deviation by all managers; principal order forecast; lead funnel by source and Region; robotic report; demos, cold calls, events, travel by manager; AR and renewals.
+
+## 17. Notifications, WhatsApp and AI
+
+- Channels: in-app (pop-up and list), push on the field app, email, WhatsApp Business API [decision D14]. Every outbound message is logged with recipient, channel, template, time and delivery status.
+- WhatsApp and email to customers only to contacts with consent for that channel; templates approved by HWPL.
+- Notifications fire on: lead assigned, approval needed/decided, demo approved/PCPNDT, follow-up due, escalation, failed posting on your record.
+- AI features (all drafts for human approval): follow-up message drafts (section 14), Account 360 summary, call note clean-up, "Ask TEKAI" question answering over the user's own scoped data. The AI sees only data the user may see.
+
+## 18. Open decisions (defaults assumed until HWPL decides)
+
+| # | Decision | Default assumed | Owner |
+|---|---|---|---|
+| D1 | Custom build or off-the-shelf CRM with an SAP B1 connector | custom build (this spec) | Leadership |
+| D2 | Region and Cluster master list and PIN mapping | Sales Ops publishes one list | Sales leadership |
+| D3 | Which roles see MSP on screen | Sales Exec and above | NSM |
+| D4 | RM's limit below MSP before NSM is needed | 5% below MSP (setting) | NSM |
+| D5 | Who sees GM besides NSM | NSM only | NSM |
+| D6 | Discount bands for principals other than Richard Wolf | collect from each product head; issue blocked until loaded | Sales Support |
+| D7 | Demo unit not returned after end + 7 days | accept future bookings, block dispatch until returned | Demo Approver |
+| D8 | Escalation timings | 24 h and 48 h as in 9.4 | NSM |
+| D9 | Robotic C-stage default probabilities | C1 10%, C2 25%, C3 50%, C4 75%, C5 100% | NSM |
+| D10 | DoI curve values | Innovator, Early adopter, Early majority, Late majority, Laggard | Marketing |
+| D11 | Demo feedback form questions | 5–8 rated questions + remarks | Clinical Apps |
+| D12 | Travel expense source | CRM visit log | Finance |
+| D13 | Incentive policy rules | load the written policy; Finance validates | HR, Finance |
+| D14 | WhatsApp provider | WhatsApp Business API with consent | IT |
+| D15 | Scope beyond HWPL (e.g. Theracis, shown in the prototype) | HWPL only for now; data model keeps a company id | Leadership |
+| D16 | "Basic customer profile" fields on a lead | to define with Dr Ramana | Sales |
+| D17 | Hospital profile specialty list | to define with Dr Ramana and Mr Umesh | Sales |
+| D18 | Demo reports beyond R20 | to define | Clinical Apps |
+
+## 19. SAP-side prerequisites
+
+Listed with types and sizes in `sap-setup/manifest.json`. Checked by `php artisan sap:preflight`, created by `php artisan sap:setup` (run by a consultant, never automatically on production).
+
+| Object | Fields |
+|---|---|
+| OCRD | `U_REGION`, `U_CLUSTER`, `U_CRMUUID` |
+| OITM | `U_MSP`, `U_PRINCIPAL`, `U_ISULTRASOUND` |
+| OQUT | `U_CRMUUID`, `U_CRMOPP`, `U_CRMVER`, `U_QCAT`, `U_APPROVALID` (header); `U_MSP`, `U_APPROVALID` (lines) |
+| ORDR | `U_CRMUUID`, `U_CRMOPP`, `U_DEALERPO`, `U_ENDUSERPO`, `U_ENDUSER` |
+| ODLN | `U_CRMUUID`, `U_DEMOID` |
+| OINS | `U_INSTREPORT`, `U_CRMUUID` |
+| UDT `@HW_RELITEM` | related items: `U_MAINITEM`, `U_RELITEM`, `U_RELTYPE`, `U_SORT` |
+| `SBO_SP_TransactionNotification` | reject duplicate `U_CRMUUID` on OQUT, ORDR, ODLN; reject ORDR lines below `U_MSP` without `U_APPROVALID` |
+
+Also needed: a demo warehouse per region, a read-only SQL login, a Service Layer user with rights to the documents in section 6, and (when available) a read replica for dashboards.
+
+## 20. Repository, build and deployment
+
+Same model as Bonton POS:
+
+- One private repo, **Laravel + Inertia + Vue together**. `main` = production, `develop` = staging (test company, e.g. `HWPL_TEST`). Work on short feature branches, one module per branch, merged by pull request with green checks.
+- In the repo: `docs/SPEC.md` (this file), `docs/source/` (HWPL's documents), `CLAUDE.md`, `.env.example`, `sap-setup/`.
+- Never in the repo: `.env`, passwords, SQL logins, customer data, backups.
+- Checks on every push: `composer install`, `npm ci`, `npm run build`; unit tests (mandatory suites in section 21); Pint and Larastan.
+- Deploy on merge through a self-hosted runner on the app server (no inbound port): release folders, shared `.env` and storage, `migrate --force` (CRM_APP only), `sap:preflight`, switch, `queue:restart`, `/health`, automatic rollback on failure.
+- `/health` checks: SQL read on `HWPL_Live`, Service Layer login, queue worker heartbeat, cache freshness, count of failed postings.
+- Hosting [to confirm]: the same Windows server as SAP or a VM beside it, as in Bonton POS section 13.7.
+
+## 21. Test gates
+
+Mandatory unit test suites (pure functions in `app/Domain/`):
+
+1. Discount band routing per principal, including the "no bands configured" case.
+2. MSP routing: below MSP → RM; beyond RM's limit → NSM; combined with discount bands.
+3. Forecast month: PI, latest discounted, budgetary only, none; month and year rollover.
+4. Demo availability: ultrasound lead time, overlap, end + 7 block, extension, early return, unit not returned.
+5. Stage gates for A–F and C1–C5: one test per missing item.
+6. Status transitions for lead, opportunity, quotation version, demo and activity: every allowed and every refused move.
+7. Duplicate matching: mobile, email, GSTIN, name + city normalisation.
+8. Data scope: own, team, national, dealer; GM and cost stripped for non-NSM.
+9. Dealer link quantity: linked ≤ dealer quantity.
+10. Payload mappers: one snapshot test per SAP document.
+
+Gate 1 (before UAT): all suites green; every SAP posting made in the test company; "Not yet posted" screen working.
+Gate 2 (before go-live): reconciliation of quotations, orders and revenue between CRM and SAP for a full test month with zero unexplained differences.
+
+## 22. Build order
+
+One module per branch and pull request. Each phase is usable on its own.
+
+| Phase | Modules |
+|---|---|
+| 0 Foundation | project setup, sign-in and 2FA, roles and hierarchy, data scope, masters and lookups, Region/Cluster, SAP SQL reader and cache sync, posting queue and "Not yet posted" screen, `sap-setup` manifest and preflight, audit log |
+| 1 Core selling | accounts and doctors (Account 360 with SAP financials), leads and cold calls, events and lead routing, opportunities A–F with gates, activities and reminders |
+| 2 Quotation | quotation versions and categories, related items, discount and MSP approval (web and mobile), print, post OQUT, BP creation and Finance approval |
+| 3 Forecast and targets | item forecast, principal order forecast, monthly freeze, targets and incentives |
+| 4 Demos | demo units, booking rules, approval, PCPNDT, dispatch/return, feedback |
+| 5 Orders and dealers | win/loss, sales order from PI, dealer orders and end-user POs, serial traceability, installation reports, dealer portal |
+| 6 Robotic | C1–C5 pipeline and R11 |
+| 7 Reports | R01–R27 and the three dashboards, exports, scheduled push |
+| 8 Field app | phone layouts, offline sync, visit check-in, week plan, mobile approvals |
+| 9 Messaging and AI | WhatsApp, follow-up drafts, Account 360 summary, Ask TEKAI, nightly reconciliation |
+
+UI wording follows the prototype and HWPL's terms ("Lead", "Opportunity", "Quotation", "Proforma Invoice", "Not yet posted"). No SAP object codes or field names on user screens.

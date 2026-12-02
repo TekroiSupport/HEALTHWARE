@@ -1,0 +1,51 @@
+{
+  "company": "HWPL_Live",
+  "note": "Every UDF, UDT and UDO the CRM needs (docs/SPEC.md section 19). sap:preflight checks these by SQL; sap:setup creates missing ones through Service Layer.",
+  "userFields": [
+    { "table": "OCRD", "name": "REGION", "type": "db_Alpha", "size": 20, "description": "CRM Region" },
+    { "table": "OCRD", "name": "CLUSTER", "type": "db_Alpha", "size": 30, "description": "CRM Cluster" },
+    { "table": "OCRD", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM record id" },
+
+    { "table": "OITM", "name": "MSP", "type": "db_Float", "subType": "st_Price", "description": "Minimum selling price" },
+    { "table": "OITM", "name": "PRINCIPAL", "type": "db_Alpha", "size": 50, "description": "Principal" },
+    { "table": "OITM", "name": "ISULTRASOUND", "type": "db_Alpha", "size": 1, "validValues": ["Y", "N"], "default": "N", "description": "Ultrasound item (PCPNDT, demo lead time)" },
+
+    { "table": "OQUT", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM quotation version id" },
+    { "table": "OQUT", "name": "CRMOPP", "type": "db_Alpha", "size": 36, "description": "CRM opportunity id" },
+    { "table": "OQUT", "name": "CRMVER", "type": "db_Numeric", "size": 4, "description": "CRM quotation version" },
+    { "table": "OQUT", "name": "QCAT", "type": "db_Alpha", "size": 3, "validValues": ["BQ", "DQ", "PI"], "description": "Quotation category" },
+    { "table": "OQUT", "name": "APPROVALID", "type": "db_Alpha", "size": 36, "description": "CRM approval id" },
+    { "table": "QUT1", "name": "MSP", "type": "db_Float", "subType": "st_Price", "description": "MSP frozen on the version" },
+    { "table": "QUT1", "name": "APPROVALID", "type": "db_Alpha", "size": 36, "description": "CRM approval id for below-MSP line" },
+
+    { "table": "ORDR", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM record id" },
+    { "table": "ORDR", "name": "CRMOPP", "type": "db_Alpha", "size": 36, "description": "CRM opportunity id" },
+    { "table": "ORDR", "name": "DEALERPO", "type": "db_Alpha", "size": 50, "description": "Dealer PO number" },
+    { "table": "ORDR", "name": "ENDUSERPO", "type": "db_Alpha", "size": 100, "description": "End-user PO number(s)" },
+    { "table": "ORDR", "name": "ENDUSER", "type": "db_Alpha", "size": 15, "description": "End-user BP code" },
+    { "table": "RDR1", "name": "APPROVALID", "type": "db_Alpha", "size": 36, "description": "CRM approval id for below-MSP line" },
+
+    { "table": "ODLN", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM record id" },
+    { "table": "ODLN", "name": "DEMOID", "type": "db_Alpha", "size": 36, "description": "CRM demo booking id" },
+
+    { "table": "OINS", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM record id" },
+    { "table": "OINS", "name": "INSTREPORT", "type": "db_Alpha", "size": 254, "description": "Installation report reference" }
+  ],
+  "userTables": [
+    {
+      "name": "HW_RELITEM",
+      "description": "Related items",
+      "type": "bott_NoObject",
+      "fields": [
+        { "name": "MAINITEM", "type": "db_Alpha", "size": 50 },
+        { "name": "RELITEM", "type": "db_Alpha", "size": 50 },
+        { "name": "RELTYPE", "type": "db_Alpha", "size": 1, "validValues": ["A", "C", "M"], "description": "Accessory, Consumable, coMpatible" },
+        { "name": "SORT", "type": "db_Numeric", "size": 4 }
+      ]
+    }
+  ],
+  "transactionNotification": [
+    "Reject a second OQUT, ORDR or ODLN with the same U_CRMUUID",
+    "Reject ORDR lines with price below OITM.U_MSP when RDR1.U_APPROVALID is empty"
+  ]
+}
