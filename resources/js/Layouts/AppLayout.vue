@@ -6,6 +6,7 @@ const page = usePage();
 const nav = computed(() => page.props.nav ?? []);
 const user = computed(() => page.props.auth?.user ?? null);
 const company = computed(() => page.props.company ?? 'HWPL');
+const unposted = computed(() => page.props.unposted ?? null);
 const open = ref(false);
 
 /** The current screen's menu key, sent by the server with every page. */
@@ -35,6 +36,14 @@ function href(item) {
             <span class="font-semibold text-brand">{{ company }}</span>
             <span class="text-sm text-muted">CRM</span>
             <div class="ml-auto flex items-center gap-3 text-sm">
+                <Link
+                    v-if="unposted && Number(unposted.total) > 0"
+                    href="/not-yet-posted"
+                    class="rounded-full px-3 py-1 font-medium"
+                    :class="Number(unposted.failed) > 0 ? 'bg-bad text-white' : 'bg-chip'"
+                >
+                    {{ Number(unposted.failed) > 0 ? `${unposted.failed} failed` : `${unposted.total} not yet posted` }}
+                </Link>
                 <span v-if="user" class="hidden text-muted sm:inline">{{ user.name }} · {{ user.roleLabel }}</span>
                 <Link v-if="user" href="/logout" method="post" as="button" class="rounded-md px-2 py-1 text-muted underline">
                     Sign out

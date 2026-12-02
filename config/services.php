@@ -36,6 +36,24 @@ return [
     ],
 
     /*
+     * SAP Service Layer, used only by the queue worker (docs/SPEC.md sections 2 and 6).
+     * SAP_SL_VERIFY: true, false, or the path of the CA certificate SAP's server uses.
+     */
+    'sap_sl' => [
+        'url' => env('SAP_SL_URL'),
+        'company' => env('SAP_SL_COMPANY'),
+        'username' => env('SAP_SL_USERNAME'),
+        'password' => env('SAP_SL_PASSWORD'),
+        'pool_size' => (int) env('SAP_SL_POOL_SIZE', 4),
+        'timeout' => (int) env('SAP_SL_TIMEOUT', 60),
+        'verify' => match (env('SAP_SL_VERIFY', true)) {
+            'false', false => false,
+            'true', true, null, '' => true,
+            default => env('SAP_SL_VERIFY'),
+        },
+    ],
+
+    /*
      * SMS for sign-in codes (docs/SPEC.md section 3.4). Only "log" exists until
      * Healthware chooses a provider; add its sender class and a driver name here.
      */

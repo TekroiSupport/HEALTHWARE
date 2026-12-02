@@ -166,7 +166,7 @@ Codes are stable and used in code and reports; labels can be renamed by Admin. "
 
 ## 6. Posting queue (every SAP write)
 
-Table `crm_queue`: `id, uuid, user_id, doc_type, record_type, record_id, record_version, payload_json, depends_on, status (pending|posting|posted|failed), attempts, sap_docentry, sap_docnum, error, created_at, posted_at`.
+Table `crm_queue`: `id, uuid, user_id, doc_type, operation (create|update), record_type, record_id, record_version, payload, depends_on, status (pending|posting|posted|failed), attempts, next_attempt_at, sap_key (DocEntry, or CardCode for a business partner), sap_docnum, error, created_at, posted_at`.
 
 - The screen saves to CRM_APP and inserts a queue job in the same transaction, then returns. The user keeps working.
 - **Idempotency key** = record id + version, stored on the SAP document as `U_CRMUUID`. Before posting, the worker checks by SQL whether that UUID already exists in the target table. `SBO_SP_TransactionNotification` rejects a second document with the same `U_CRMUUID`.
