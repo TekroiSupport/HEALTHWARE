@@ -47,9 +47,18 @@ Browser: field app (PWA)     ┴─>  Laravel API  ─>  CRM_APP database (SQL S
 | `sap_items` | OITM, ITM1, OITB | ItemCode, ItemName, part number (`SuppCatNum`), principal (item group or `U_PRINCIPAL`), model, MRP price list ("GI Equipment MRP"), MSP from the principal's MSP price list [decision D23], GST rate (CRM, seeded from SAP history [decision D24]), is ultrasound (`U_ISULTRASOUND`), serial managed, active | every 15 min by UpdateDate/UpdateTS |
 | `sap_related_items` | UDT `@HW_RELITEM` + sales BOM (OITT/ITT1) | main ItemCode, related ItemCode, relation type (accessory, consumable, compatible), sort | every 15 min |
 | `sap_bps` | OCRD (types C and L) | CardCode, CardName, CardType, GSTIN, phones, email, city, state, `U_REGION`, `U_CLUSTER`, sales employee | every 5 min |
-| `sap_sales_employees` | OSLP | SlpCode, SlpName, active | hourly |
+| `sap_sales_employees` | OSLP | SlpCode, SlpName, active (`crm:sync-sales-employees`) | hourly |
 
 Never cached: stock (`OITW`), item cost, receivables, open orders, invoices. Read them live.
+
+How items are found and priced (checked in HWPL's SAP, December 2026; `crm:sync-items`, every 15 minutes):
+- a principal's items are those of its SAP **manufacturer** (OMRC): Richard Wolf 15, BK 3, DAMS (Dornier) 5, EMS 2, Wellead 28, Microport 33, set per principal;
+- **MRP** is price list "GI Equipment MRP"; an item without MRP there cannot be quoted and is kept inactive;
+- **MSP** is price list "<prefix> <Equipment | Spares | Accessories | Consumables> MSP", the category from the item group name (accessories first, so "RW-Accessories&Spares" is accessories). A price is taken only when above 0; until then the MSP from the item file stays [D23];
+- **ultrasound** (PCPNDT, demo lead time) is equipment in an "Ultrasound" item group until `U_ISULTRASOUND` exists;
+- GST rate and product category are the CRM's and never overwritten.
+
+`sap:preflight` checks, read-only, everything the CRM reads and posts: company GST state, manifest fields and tables, MRP and MSP price lists, GST tax codes, the lead series, warehouses, demo return partners and state codes. It fails when a posting would be refused.
 
 ## 3. Users, roles and data scope
 
