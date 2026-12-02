@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -59,6 +60,43 @@ class User extends Authenticatable
     public function reports(): HasMany
     {
         return $this->hasMany(User::class, 'manager_id');
+    }
+
+    /**
+     * Regions an RM covers.
+     *
+     * @return BelongsToMany<Region, $this>
+     */
+    public function regions(): BelongsToMany
+    {
+        return $this->belongsToMany(Region::class);
+    }
+
+    /**
+     * Clusters a Sales Exec or Clinical Apps engineer covers.
+     *
+     * @return BelongsToMany<Cluster, $this>
+     */
+    public function clusters(): BelongsToMany
+    {
+        return $this->belongsToMany(Cluster::class);
+    }
+
+    /**
+     * The clusters whose accounts this user may see (docs/SPEC.md section 3.2):
+     * an RM's are all clusters of their regions; an Exec's or engineer's are their
+     * own; null means every cluster (national roles); a dealer has none.
+     *
+     * @return list<int>|null
+     */
+    public function territoryClusterIds(): ?array
+    {
+        return match ($this->role) {
+            Role::Rm => Cluster::whereIn('region_id', $this->regions()->pluck('regions.id'))->pluck('id')->sort()->values()->all(),
+            Role::Exec, Role::ClinicalApps => $this->clusters()->pluck('clusters.id')->sort()->values()->all(),
+            Role::Dealer => [],
+            default => null,
+        };
     }
 
     /**
