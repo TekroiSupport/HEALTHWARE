@@ -46,7 +46,7 @@ Browser: field app (PWA)     ┴─>  Laravel API  ─>  CRM_APP database (SQL S
 |---|---|---|---|
 | `sap_items` | OITM, ITM1, OITB | ItemCode, ItemName, part number (`SuppCatNum`), principal (item group or `U_PRINCIPAL`), model, MRP price list ("GI Equipment MRP"), MSP from the principal's MSP price list [decision D23], GST rate (CRM, seeded from SAP history [decision D24]), is ultrasound (`U_ISULTRASOUND`), serial managed, active | every 15 min by UpdateDate/UpdateTS |
 | `sap_related_items` | UDT `@HW_RELITEM` + sales BOM (OITT/ITT1) | main ItemCode, related ItemCode, relation type (accessory, consumable, compatible), sort | every 15 min |
-| `sap_bps` | OCRD (types C and L) | CardCode, CardName, CardType, GSTIN, phones, email, city, state, `U_REGION`, `U_CLUSTER`, sales employee | every 5 min |
+| `sap_bps` | OCRD (types C and L) with the default bill-to address (CRD1) | CardCode, CardName, CardType, GSTIN, phones, email, city, state, PIN, group, sales employee (`U_REGION`, `U_CLUSTER` once they exist) (`crm:sync-partners`) | every 5 min |
 | `sap_sales_employees` | OSLP | SlpCode, SlpName, active (`crm:sync-sales-employees`) | hourly |
 
 Never cached: stock (`OITW`), item cost, receivables, open orders, invoices. Read them live.
@@ -262,7 +262,7 @@ Robotic fields: product/system, account, HCP, country, city, hotspot (Y/N), city
 - Consent per contact and channel (WhatsApp, email) is recorded (DPDP Act 2023). No message goes to a contact without consent for that channel.
 - Equipment: own installed base from SAP equipment cards (`OINS`, read-only), competitor equipment entered in the CRM: product, principal/brand, model, part number, own or competitor, installation date, age, quantity, location/department, status, warranty, AMC.
 - Procedure profile: OTs, specialties, procedure volumes, key procedures, potential requirements.
-- **SAP financials, read-only:** purchase history, previous and open orders, outstanding receivables with ageing, invoicing history.
+- **SAP financials, read-only:** purchase history, previous and open orders, outstanding receivables with ageing, invoicing history. Read live when the Financials tab opens, never stored. An account shows them once it has its SAP code: from its first posted business partner, or linked to an existing SAP customer by Sales Support or Finance (the search before create lists SAP customers and leads too).
 - Account 360 shows all of the above plus opportunities, quotations, activities, demos and service history on one screen.
 - Account tiering (A/B/C) is **not** in scope (removed in v3).
 

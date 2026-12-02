@@ -69,6 +69,7 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::post('/accounts', [AccountController::class, 'store'])->name('accounts.store');
         Route::get('/accounts/{account}/edit', [AccountController::class, 'edit'])->whereNumber('account')->name('accounts.edit');
         Route::put('/accounts/{account}', [AccountController::class, 'update'])->whereNumber('account')->name('accounts.update');
+        Route::post('/accounts/{account}/sap-link', [AccountController::class, 'linkSap'])->whereNumber('account')->name('accounts.sap-link');
         Route::post('/accounts/{account}/departments', [AccountController::class, 'storeDepartment'])->whereNumber('account')->name('accounts.departments.store');
         Route::put('/accounts/{account}/departments/{department}', [AccountController::class, 'updateDepartment'])->whereNumber(['account', 'department'])->name('accounts.departments.update');
         Route::delete('/accounts/{account}/departments/{department}', [AccountController::class, 'destroyDepartment'])->whereNumber(['account', 'department'])->name('accounts.departments.destroy');

@@ -54,11 +54,11 @@ function submit() {
             <h2 class="font-semibold">This may already be an account</h2>
             <ul class="mt-2 space-y-2 text-sm">
                 <li v-for="d in duplicates" :key="d.id">
-                    <span class="font-medium">{{ d.name }}</span> · {{ d.city }} · owner {{ d.owner ?? 'none' }}
+                    <span class="font-medium">{{ d.name }}</span> · {{ d.city }} · <template v-if="d.sap">{{ d.sap }}</template><template v-else>owner {{ d.owner ?? 'none' }}</template>
                     <span class="text-muted">— {{ d.reasons.join(', ') }}</span>
                 </li>
             </ul>
-            <p class="mt-3 text-sm">If it is one of these, don't create it: ask its owner or your Regional Manager. If it really is a different account, say why and save again.</p>
+            <p class="mt-3 text-sm">If it is one of these accounts, don't create it: ask its owner or your Regional Manager. If it is only in SAP, create it and ask Sales Support to link it to that SAP customer. If it really is different, say why and save again.</p>
             <Field id="duplicate_reason" label="Why this is a different account" class="mt-3" required>
                 <input id="duplicate_reason" v-model="form.duplicate_reason" :class="input" maxlength="250" />
             </Field>

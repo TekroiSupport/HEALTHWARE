@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import AccountFinancials from '../../Components/AccountFinancials.vue';
 import ActivityPanel from '../../Components/ActivityPanel.vue';
 import ConsentBadges from '../../Components/ConsentBadges.vue';
 import Field from '../../Components/Field.vue';
@@ -15,6 +16,8 @@ const props = defineProps({
     existingDoctor: { type: Object, default: null },
     canEdit: { type: Boolean, required: true },
     activities: { type: Object, required: true },
+    sap: { type: Object, required: true },
+    financials: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -30,10 +33,25 @@ const tabs = [
 ];
 const comesWith = {
     installed: 'the installed-base module (equipment cards from SAP)',
-    financials: 'the SAP connection (orders, invoices, receivables and ageing, read-only)',
+    financials: 'linking the account to its SAP customer: Sales Support or Finance does that from Overview',
     service: 'the service integration',
 };
 const tab = ref(props.existingDoctor || page.props.errors?.doctor ? 'doctors' : 'overview');
+
+// Financials are read live from SAP, only when the tab is opened
+const loadingFinancials = ref(false);
+function openTab(key) {
+    tab.value = key;
+    if (key === 'financials' && props.sap.code && !props.financials) {
+        loadingFinancials.value = true;
+        router.reload({ only: ['financials'], onFinish: () => (loadingFinancials.value = false) });
+    }
+}
+const link = useForm({ card_code: '' });
+function linkTo(code) {
+    link.card_code = code;
+    link.post(`/accounts/${props.account.id}/sap-link`, { preserveScroll: true });
+}
 
 const addingDoctor = ref(false);
 const doc = useForm({ name: '', specialty: '', focus: '', kol_level: '', mobile: '', email: '', designation: '' });
@@ -129,7 +147,7 @@ const facts = computed(() => [
             class="-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap"
             :class="tab === key ? 'border-brand font-semibold text-brand' : 'border-transparent text-muted'"
             :aria-current="tab === key ? 'page' : undefined"
-            @click="tab = key"
+            @click="openTab(key)"
         >
             {{ label }}
         </button>
@@ -217,6 +235,8 @@ const facts = computed(() => [
 
     <ActivityPanel v-else-if="tab === 'activity'" class="mt-6" :panel="activities" :can-plan="activities.canPlan" :default-subject="`Visit ${account.name}`" />
 
+    <AccountFinancials v-else-if="tab === 'financials' && sap.code" :data="financials" :loading="loadingFinancials" />
+
     <div v-else-if="tab !== 'overview'" class="mt-6 rounded-xl border border-line bg-card p-6 text-muted">
         This section arrives with {{ comesWith[tab] }}.
     </div>
@@ -296,6 +316,32 @@ const facts = computed(() => [
             <p v-if="account.website">{{ account.website }}</p>
             <p v-if="account.gstin">GSTIN {{ account.gstin }}</p>
             <p v-if="account.remarks" class="border-t border-line pt-2 text-muted">{{ account.remarks }}</p>
+
+            <div class="border-t border-line pt-3">
+                <h3 class="font-semibold">In SAP</h3>
+                <template v-if="sap.code">
+                    <p>{{ sap.code }}<template v-if="sap.name"> · {{ sap.name }}</template><template v-if="sap.type"> · {{ sap.type }}</template></p>
+                    <p v-if="sap.linkedBy" class="text-muted">Linked by {{ sap.linkedBy }}, {{ sap.linkedAt }}</p>
+                </template>
+                <p v-else class="text-muted">Not in SAP yet. It is created there with the first quotation, unless it is linked to an existing SAP customer.</p>
+
+                <div v-if="sap.canLink" class="mt-2 space-y-2">
+                    <p v-if="sap.candidates.length" class="font-medium">Possible SAP customers</p>
+                    <ul class="space-y-2">
+                        <li v-for="c in sap.candidates" :key="c.code" class="rounded-lg border border-line p-2">
+                            <p class="font-medium">{{ c.code }} · {{ c.name }}</p>
+                            <p class="text-muted">{{ c.type }} · {{ c.city ?? '—' }}<template v-if="c.gstin"> · {{ c.gstin }}</template> · {{ c.reasons.join(', ') }}</p>
+                            <button type="button" class="mt-1 text-brand underline" :disabled="link.processing" @click="linkTo(c.code)">Link to {{ c.code }}</button>
+                        </li>
+                    </ul>
+                    <form class="flex gap-2" novalidate @submit.prevent="linkTo(link.card_code)">
+                        <label for="card_code" class="sr-only">SAP customer code</label>
+                        <input id="card_code" v-model="link.card_code" class="w-32 rounded-lg border border-line bg-card px-2 py-1.5 uppercase" maxlength="15" placeholder="C00320" />
+                        <button type="submit" class="rounded-lg border border-line px-3 py-1.5" :disabled="link.processing">Link</button>
+                    </form>
+                    <p v-if="link.errors.card_code" class="text-bad" role="alert">{{ link.errors.card_code }}</p>
+                </div>
+            </div>
         </aside>
     </div>
 </template>

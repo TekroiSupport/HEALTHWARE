@@ -16,3 +16,4 @@ Schedule::command('crm:send-escalations')->hourly()->withoutOverlapping();
 // SAP cache (docs/SPEC.md section 2.1); each command does nothing until the SAP connection is configured
 Schedule::command('crm:sync-items')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('crm:sync-sales-employees')->hourly()->withoutOverlapping();
+Schedule::command('crm:sync-partners')->everyFiveMinutes()->withoutOverlapping();

@@ -149,4 +149,46 @@ class SapCatalog
     {
         return DB::connection('sap')->selectOne('SELECT TOP 1 State FROM OADM WITH (NOLOCK)')?->State;
     }
+
+    /**
+     * Customers and leads after a card code, in card code order, with their bill-to address.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function partners(string $after, ?string $since, int $limit): array
+    {
+        $sql = "SELECT TOP (?) C.CardCode, C.CardName, C.CardType, C.Phone1, C.Phone2, C.Cellular, C.E_Mail,
+                    COALESCE(NULLIF(A.City, ''), C.City) AS City, A.State, A.ZipCode, A.GSTRegnNo, C.SlpCode, C.GroupCode, C.frozenFor,
+                    CONVERT(char(10), C.UpdateDate, 23) AS UpdateDate
+                FROM OCRD C WITH (NOLOCK)
+                LEFT JOIN CRD1 A WITH (NOLOCK) ON A.CardCode = C.CardCode AND A.AdresType = 'B' AND A.Address = C.BillToDef
+                WHERE C.CardType IN ('C', 'L') AND C.CardCode > ?"
+                .($since === null ? '' : ' AND C.UpdateDate >= ?')
+                .' ORDER BY C.CardCode';
+
+        return array_map(fn ($r) => [
+            'card_code' => (string) $r->CardCode,
+            'name' => mb_substr((string) $r->CardName, 0, 100),
+            'card_type' => (string) $r->CardType,
+            'gstin' => self::blank($r->GSTRegnNo),
+            'phone1' => self::blank($r->Phone1),
+            'phone2' => self::blank($r->Phone2),
+            'cellular' => self::blank($r->Cellular),
+            'email' => self::blank($r->E_Mail),
+            'city' => self::blank($r->City),
+            'state' => self::blank($r->State),
+            'zip' => self::blank($r->ZipCode),
+            'slp_code' => $r->SlpCode === null || (int) $r->SlpCode < 0 ? null : (int) $r->SlpCode,
+            'group_code' => $r->GroupCode === null ? null : (int) $r->GroupCode,
+            'frozen' => $r->frozenFor === 'Y',
+            'sap_updated_on' => self::blank($r->UpdateDate),
+        ], DB::connection('sap')->select($sql, [$limit, $after, ...($since === null ? [] : [$since])]));
+    }
+
+    private static function blank(mixed $v): ?string
+    {
+        $v = $v === null ? '' : trim((string) $v);
+
+        return $v === '' ? null : $v;
+    }
 }

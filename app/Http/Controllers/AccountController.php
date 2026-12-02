@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Accounts\Ageing;
 use App\Domain\Accounts\DuplicateCheck;
 use App\Domain\Accounts\IndianState;
 use App\Domain\Identity\Role;
@@ -11,7 +12,11 @@ use App\Models\Account;
 use App\Models\Cluster;
 use App\Models\Lookup;
 use App\Models\Opportunity;
+use App\Models\QueueItem;
+use App\Models\SapPartner;
 use App\Models\User;
+use App\Sap\DocumentType;
+use App\Sap\SapAccountFinancials;
 use App\Services\Territory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -94,24 +99,35 @@ class AccountController extends Controller
         $user = $request->user();
         $data = $this->validated($request, $territory);
 
-        $matches = DuplicateCheck::matches(
-            ['name' => $data['name'], 'city' => $data['city'], 'gstin' => $data['gstin'] ?? null, 'phones' => [$data['phone'] ?? null]],
-            $this->candidates($user->company, $data)
-                ->map(fn (Account $a) => ['id' => $a->id, 'name' => $a->name, 'city' => $a->city, 'gstin' => $a->gstin, 'phones' => [$a->phone]]),
-        );
+        $new = ['name' => $data['name'], 'city' => $data['city'], 'gstin' => $data['gstin'] ?? null, 'phones' => [$data['phone'] ?? null]];
+        $matches = DuplicateCheck::matches($new, $this->candidates($user->company, $data)
+            ->map(fn (Account $a) => ['id' => $a->id, 'name' => $a->name, 'city' => $a->city, 'gstin' => $a->gstin, 'phones' => [$a->phone]]));
+        // SAP customers and leads too (section 8.1), unless already an account in the CRM
+        $sapMatches = DuplicateCheck::matches($new, $this->sapCandidates($user->company, $data)->map(fn (SapPartner $p) => $p->asCandidate()));
 
-        if ($matches !== [] && blank($request->input('duplicate_reason'))) {
+        if (($matches !== [] || $sapMatches !== []) && blank($request->input('duplicate_reason'))) {
             // Show the existing accounts (name, city, owner only: they may belong to another team).
             $existing = Account::with('owner:id,name')->findMany(array_column($matches, 'id'))->keyBy('id');
+            $partners = SapPartner::findMany(array_map(fn ($m) => substr($m['id'], 4), $sapMatches))->keyBy('card_code');
 
-            return back()->withInput()->with('duplicates', array_map(fn ($m) => [
-                'id' => $m['id'],
-                'name' => $existing[$m['id']]->name,
-                'city' => $existing[$m['id']]->city,
-                'owner' => $existing[$m['id']]->owner?->name,
-                'reasons' => $m['reasons'],
-            ], $matches));
+            return back()->withInput()->with('duplicates', [
+                ...array_map(fn ($m) => [
+                    'id' => $m['id'],
+                    'name' => $existing[$m['id']]->name,
+                    'city' => $existing[$m['id']]->city,
+                    'owner' => $existing[$m['id']]->owner?->name,
+                    'reasons' => $m['reasons'],
+                ], $matches),
+                ...array_map(fn ($m) => [
+                    'id' => $m['id'],
+                    'name' => $partners[substr($m['id'], 4)]->name,
+                    'city' => (string) $partners[substr($m['id'], 4)]->city,
+                    'sap' => substr($m['id'], 4).' · '.$partners[substr($m['id'], 4)]->typeLabel().' in SAP',
+                    'reasons' => $m['reasons'],
+                ], $sapMatches),
+            ]);
         }
+        $matches = [...$matches, ...$sapMatches];
 
         $account = DB::transaction(function () use ($data, $user, $request, $matches) {
             $account = new Account($data);
@@ -139,6 +155,9 @@ class AccountController extends Controller
 
         return Inertia::render('Accounts/Show', [
             'activities' => ActivityController::panel($request->user(), 'account_id', $a->id),
+            'sap' => $this->sapPanel($request->user(), $a),
+            // read live from SAP only when the Financials tab asks for it
+            'financials' => Inertia::optional(fn () => $a->sap_card_code === null ? null : $this->financials($a->sap_card_code)),
             'account' => [
                 'id' => $a->id,
                 'name' => $a->name,
@@ -341,6 +360,115 @@ class AccountController extends Controller
                 ->when(strlen($phone) === 10, fn (Builder $q) => $q->orWhere('phone', 'like', '%'.substr($phone, -4))))
             ->limit(500)
             ->get(['id', 'name', 'city', 'gstin', 'phone']);
+    }
+
+    /**
+     * SAP customers and leads that could be this account and are not linked to one yet.
+     *
+     * @param  array<string, mixed>  $data  name, city, gstin, phone
+     * @return Collection<int, SapPartner>
+     */
+    private function sapCandidates(string $company, array $data): Collection
+    {
+        $phone = substr(preg_replace('/\D+/', '', (string) ($data['phone'] ?? '')) ?? '', -10);
+
+        return SapPartner::where('company', $company)
+            ->whereNotIn('card_code', Account::whereNotNull('sap_card_code')->select('sap_card_code'))
+            ->where(fn (Builder $q) => $q
+                ->whereRaw('LOWER(city) = ?', [mb_strtolower(trim((string) $data['city']))])
+                ->when($data['gstin'] ?? null, fn (Builder $q, string $gstin) => $q->orWhere('gstin', $gstin))
+                ->when(strlen($phone) === 10, fn (Builder $q) => $q->orWhere('phone1', 'like', '%'.substr($phone, -4))
+                    ->orWhere('phone2', 'like', '%'.substr($phone, -4))->orWhere('cellular', 'like', '%'.substr($phone, -4))))
+            ->limit(500)
+            ->get();
+    }
+
+    /**
+     * Sales Support and Finance link an account to its SAP customer or lead (sections 6, 8.2).
+     */
+    public function linkSap(Request $request, int $account): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless(self::mayLinkSap($user), 403);
+        $a = $this->visible($request, $account);
+        $data = $request->validate(['card_code' => ['required', 'string', 'max:15']], ['card_code.required' => 'Choose the SAP customer.']);
+
+        $partner = SapPartner::where('company', $a->company)->find($data['card_code']);
+        $problem = match (true) {
+            $partner === null => 'That customer is not in SAP (or not copied yet).',
+            $a->sap_card_code !== null => "This account is already linked to {$a->sap_card_code}.",
+            QueueItem::where(['record_type' => 'account', 'record_id' => $a->id, 'doc_type' => DocumentType::BusinessPartner->value])->exists() => 'The CRM is already creating this customer in SAP. Wait for it, or ask Admin to remove the posting first.',
+            ($other = Account::where('sap_card_code', $partner->card_code)->first()) !== null => "{$partner->card_code} is already the SAP customer of {$other->name}.",
+            default => null,
+        };
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['card_code' => $problem]);
+        }
+
+        // fill what the account lacks from SAP; never overwrite what the CRM has
+        $fill = [];
+        if ($a->state === null && IndianState::exists($partner->state)) {
+            $fill['state'] = $partner->state;
+        }
+        $gstin = DuplicateCheck::gstin($partner->gstin);
+        if ($a->gstin === null && $gstin !== null && IndianState::gstinMatches($gstin, $fill['state'] ?? $a->state)) {
+            $fill['gstin'] = $gstin;
+        }
+        $a->forceFill([...$fill, 'sap_card_code' => $partner->card_code, 'sap_linked_by' => $user->id, 'sap_linked_at' => now()])->save();
+
+        return back()->with('status', "Linked to {$partner->card_code} {$partner->name}. Quotations now post to this customer, and its SAP financials show here.");
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sapPanel(User $user, Account $a): array
+    {
+        $partner = $a->sap_card_code ? SapPartner::find($a->sap_card_code) : null;
+        $canLink = self::mayLinkSap($user) && $a->sap_card_code === null;
+
+        return [
+            'code' => $a->sap_card_code,
+            'name' => $partner?->name,
+            'type' => $partner?->typeLabel(),
+            'linkedBy' => $a->sap_linked_by ? User::whereKey($a->sap_linked_by)->value('name') : null,
+            'linkedAt' => $a->sap_linked_at?->format('j M Y'),
+            'canLink' => $canLink,
+            'candidates' => $canLink ? collect(DuplicateCheck::matches(
+                ['name' => $a->name, 'city' => $a->city, 'gstin' => $a->gstin, 'phones' => [$a->phone]],
+                $this->sapCandidates($a->company, ['name' => $a->name, 'city' => $a->city, 'gstin' => $a->gstin, 'phone' => $a->phone])->map(fn (SapPartner $p) => $p->asCandidate()),
+            ))->take(10)->map(function ($m) {
+                $p = SapPartner::find(substr($m['id'], 4));
+
+                return ['code' => $p->card_code, 'name' => $p->name, 'city' => $p->city, 'type' => $p->typeLabel(), 'gstin' => $p->gstin, 'reasons' => $m['reasons']];
+            })->values() : [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function financials(string $cardCode): array
+    {
+        try {
+            $f = app(SapAccountFinancials::class)->for($cardCode, now()->subYears(3)->toDateString());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['error' => 'SAP could not be read just now. Try again in a minute.'];
+        }
+        $today = now()->toDateString();
+
+        return [
+            ...$f,
+            'openInvoices' => array_map(fn ($i) => [...$i, 'daysOverdue' => Ageing::daysOverdue($i['due'], $today)], $f['openInvoices']),
+            'ageing' => Ageing::summary($f['openInvoices'], $today, $f['credits']),
+        ];
+    }
+
+    public static function mayLinkSap(User $user): bool
+    {
+        return $user->hasRole(Role::Support) || $user->hasRole(Role::Finance);
     }
 
     /**
