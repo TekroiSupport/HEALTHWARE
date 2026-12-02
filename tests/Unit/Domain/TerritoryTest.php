@@ -96,7 +96,7 @@ class TerritoryTest extends TestCase
         $this->assertArrayHasKey('OTHER', LookupList::LossReason->defaults());
         $this->assertSame(['MEDBOT', 'DV', 'CMR', 'SSI', 'EDGE', 'KANGDUO'], array_keys(LookupList::RoboticCompetitor->defaults()));
         $this->assertSame(['EXPECTED', 'LIKELY', 'NOT_EXPECTED', 'DEFERRED', 'CANCELLED'], array_keys(LookupList::ForecastStatus->defaults()));
-        $this->assertSame([], LookupList::ColdCallReason->defaults(), 'HWPL has not given cold-call reasons yet');
+        $this->assertSame([], LookupList::CallOutcome->defaults(), 'HWPL has not given call outcomes yet');
     }
 
     public function test_other_needs_remarks(): void
