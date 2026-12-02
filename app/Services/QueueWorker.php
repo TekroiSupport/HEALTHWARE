@@ -6,7 +6,9 @@ use App\Domain\Posting\ParentReference;
 use App\Domain\Posting\QueueStatus;
 use App\Domain\Posting\RetryPolicy;
 use App\Jobs\PostQueueItem;
+use App\Models\Account;
 use App\Models\QueueItem;
+use App\Sap\DocumentType;
 use App\Sap\SapDocumentLookup;
 use App\Sap\ServiceLayer\Client;
 use App\Sap\ServiceLayer\SapUnreachable;
@@ -167,6 +169,11 @@ final class QueueWorker
             'next_attempt_at' => null,
             'posted_at' => now(),
         ]);
+
+        // a lead business partner created for an account: the account now has its SAP code (section 8.2)
+        if ($item->doc_type === DocumentType::BusinessPartner && $item->operation === 'create' && $item->record_type === 'account') {
+            Account::whereKey($item->record_id)->whereNull('sap_card_code')->update(['sap_card_code' => $key]);
+        }
 
         // start whatever was waiting for this one
         QueueItem::where('status', QueueStatus::Pending->value)

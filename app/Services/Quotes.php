@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Domain\Quotations\ApprovalRoute;
 use App\Domain\Quotations\LinePrice;
 use App\Domain\Quotations\QuoteCategory;
+use App\Domain\Quotations\QuoteWorkflow;
 use App\Models\Opportunity;
 use App\Models\QuoteLine;
 use App\Models\QuoteVersion;
@@ -28,8 +29,8 @@ final class Quotes
         if (! $o->stage->isOpen()) {
             throw ValidationException::withMessages(['category' => 'The opportunity is closed.']);
         }
-        if (QuoteVersion::where('opportunity_id', $o->id)->where('status', QuoteVersion::DRAFT)->exists()) {
-            throw ValidationException::withMessages(['category' => 'This opportunity already has a draft. Finish it first.']);
+        if (QuoteVersion::where('opportunity_id', $o->id)->whereIn('status', ['DRAFT', 'SENT_BACK', 'PENDING'])->exists()) {
+            throw ValidationException::withMessages(['category' => 'This opportunity already has a version in progress. Finish it first.']);
         }
         $approvedDq = QuoteVersion::where('opportunity_id', $o->id)->where('category', 'DQ')->whereIn('status', ['APPROVED', 'ISSUED', 'ACCEPTED'])->exists();
         if (! in_array($category, QuoteCategory::allowedNext($approvedDq), true)) {
@@ -75,8 +76,8 @@ final class Quotes
      */
     public function saveLines(QuoteVersion $v, array $input, ?string $remarks): void
     {
-        if ($v->status !== QuoteVersion::DRAFT) {
-            throw ValidationException::withMessages(['lines' => 'Only a draft can be changed. Start a new version.']);
+        if (! QuoteWorkflow::editable($v->status)) {
+            throw ValidationException::withMessages(['lines' => 'Only a draft or a sent-back version can be changed. Start a new version.']);
         }
 
         $principal = $v->opportunity->principal;

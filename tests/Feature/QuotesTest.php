@@ -178,7 +178,7 @@ class QuotesTest extends TestCase
     {
         $this->start('BQ');
         $this->as($this->exec)->post("/opportunities/{$this->rwOpp->id}/quotations", ['category' => 'DQ'])
-            ->assertSessionHasErrors(['category' => 'This opportunity already has a draft. Finish it first.']);
+            ->assertSessionHasErrors(['category' => 'This opportunity already has a version in progress. Finish it first.']);
 
         QuoteVersion::query()->update(['status' => 'ISSUED']);
         $this->as($this->exec)->post("/opportunities/{$this->rwOpp->id}/quotations", ['category' => 'PI'])

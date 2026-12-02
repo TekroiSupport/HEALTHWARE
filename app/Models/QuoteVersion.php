@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Domain\Identity\Role;
 use App\Domain\Quotations\QuoteCategory;
+use App\Domain\Quotations\QuoteWorkflow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One version of an opportunity's quotation (docs/SPEC.md section 9.1).
- * Statuses: DRAFT → (submitted for approval in the next module) → APPROVED → ISSUED.
+ * Statuses and moves: App\Domain\Quotations\QuoteWorkflow.
  *
  * @property QuoteCategory $category
  */
@@ -28,6 +30,10 @@ class QuoteVersion extends Model
             'total_mrp' => 'decimal:2',
             'total_net' => 'decimal:2',
             'valid_until' => 'date',
+            'pending_role' => Role::class,
+            'submitted_at' => 'datetime',
+            'approved_at' => 'datetime',
+            'issued_at' => 'datetime',
         ];
     }
 
@@ -60,12 +66,27 @@ class QuoteVersion extends Model
         return $this->category->label($this->dq_sequence);
     }
 
+    /**
+     * @return HasMany<QuoteApproval, $this>
+     */
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(QuoteApproval::class);
+    }
+
     public function statusLabel(): string
     {
-        return match ($this->status) {
-            self::DRAFT => 'Draft',
-            default => ucfirst(strtolower(str_replace('_', ' ', $this->status))),
-        };
+        return QuoteWorkflow::label($this->status, $this->pending_role);
+    }
+
+    /**
+     * The route's steps as roles (with any NSM added by a forward).
+     *
+     * @return list<Role>
+     */
+    public function steps(): array
+    {
+        return array_map(fn (string $r) => Role::from($r), $this->route['steps'] ?? []);
     }
 
     /**

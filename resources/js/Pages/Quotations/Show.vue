@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { money } from '../../money.js';
 
@@ -8,8 +8,25 @@ const props = defineProps({
     seesMsp: { type: Boolean, required: true },
     seesMargin: { type: Boolean, required: true },
     canEdit: { type: Boolean, required: true },
+    canSubmit: { type: Boolean, default: false },
+    canIssue: { type: Boolean, default: false },
+    canDecide: { type: Boolean, default: false },
+    history: { type: Array, default: () => [] },
+    validUntil: { type: String, default: null },
     rmMspLimit: { type: Number, required: true },
 });
+const submitErrors = computed(() => {
+    const e = page.props.errors?.submit;
+    return e ? (Array.isArray(e) ? e : [e]) : [];
+});
+function submitForApproval() {
+    router.post(`/quotations/${props.version.id}/submit`, {}, { preserveScroll: true });
+}
+function issueIt() {
+    if (confirm('Issue this quotation? It goes to SAP and earlier issued versions are superseded.')) {
+        router.post(`/quotations/${props.version.id}/issue`, {}, { preserveScroll: true });
+    }
+}
 
 const page = usePage();
 const status = computed(() => page.props.flash?.status);
@@ -67,7 +84,16 @@ const input = 'w-full rounded-lg border border-line bg-card px-2 py-1.5';
     <div class="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
             <h1 class="text-2xl font-semibold">{{ v.number }} <span class="text-muted">v{{ v.version }}</span> · {{ v.categoryLabel }}</h1>
-            <p class="mt-1 text-muted">{{ v.opportunity.account }} · {{ v.opportunity.principal }} · {{ v.statusLabel }}</p>
+            <p class="mt-1 text-muted">
+                {{ v.opportunity.account }} · {{ v.opportunity.principal }} ·
+                <span class="rounded-full bg-chip px-2 py-0.5 font-medium text-ink">{{ v.statusLabel }}</span>
+                <template v-if="validUntil"> · valid until {{ validUntil }}</template>
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a :href="`/quotations/${v.id}/print`" target="_blank" rel="noopener" class="rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium">Print</a>
+            <Link v-if="canDecide" :href="`/approvals?version=${v.id}`" class="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-ink">Decide</Link>
+            <button v-if="canIssue" type="button" class="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-ink" @click="issueIt">Issue</button>
         </div>
         <nav v-if="v.others.length > 1" aria-label="Versions">
             <label for="ver" class="sr-only">Version</label>
@@ -184,8 +210,32 @@ const input = 'w-full rounded-lg border border-line bg-card px-2 py-1.5';
     </section>
 
     <div v-if="canEdit" class="mt-6 flex flex-wrap items-center gap-3">
-        <button type="button" class="rounded-lg bg-brand px-5 py-2.5 font-semibold text-brand-ink disabled:opacity-60" :disabled="form.processing" @click="save">Save draft</button>
+        <button type="button" class="rounded-lg border border-line bg-card px-5 py-2.5 font-semibold disabled:opacity-60" :disabled="form.processing" @click="save">Save draft</button>
+        <button
+            v-if="canSubmit"
+            type="button"
+            class="rounded-lg bg-brand px-5 py-2.5 font-semibold text-brand-ink disabled:opacity-60"
+            :disabled="form.isDirty || form.processing"
+            :title="form.isDirty ? 'Save first' : ''"
+            @click="submitForApproval"
+        >
+            {{ v.route === 'No approval needed' ? 'Mark approved (no approval needed)' : 'Submit for approval' }}
+        </button>
         <span v-if="v.missingMspReasons.length" class="text-sm text-bad">{{ v.missingMspReasons.length }} line(s) below MSP still need a reason.</span>
-        <span class="text-sm text-muted">Submitting for approval and issuing arrive with the next module.</span>
+        <span v-if="form.isDirty" class="text-sm text-muted">Save before submitting.</span>
     </div>
+    <ul v-if="submitErrors.length" class="mt-3 list-disc pl-5 text-sm text-bad" role="alert">
+        <li v-for="e in submitErrors" :key="e">{{ e }}</li>
+    </ul>
+
+    <section v-if="history.length" class="mt-8 max-w-3xl rounded-xl border border-line bg-card">
+        <h2 class="border-b border-line px-4 py-3 font-semibold">Approval history</h2>
+        <ol class="divide-y divide-line">
+            <li v-for="(h, i) in history" :key="i" class="p-4 text-sm">
+                <p class="font-medium">{{ h.text }}</p>
+                <p class="text-muted">{{ h.at }} · {{ h.by }}</p>
+                <p v-if="h.remarks" class="mt-1">“{{ h.remarks }}”</p>
+            </li>
+        </ol>
+    </section>
 </template>
