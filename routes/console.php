@@ -12,3 +12,7 @@ Schedule::command('crm:send-reminders')->everyMinute()->withoutOverlapping();
 
 // Leads not acted on and approvals waiting over 24 hours (sections 7.1 and 9.4)
 Schedule::command('crm:send-escalations')->hourly()->withoutOverlapping();
+
+// SAP cache (docs/SPEC.md section 2.1); each command does nothing until the SAP connection is configured
+Schedule::command('crm:sync-items')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('crm:sync-sales-employees')->hourly()->withoutOverlapping();

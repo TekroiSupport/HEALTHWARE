@@ -37,6 +37,9 @@ return [
         'INDIVIDUAL' => 107, 'CORPORATE' => 103, 'GOVERNMENT' => 106, 'TRUST' => 110, 'MEDICAL_COLLEGE' => 108,
     ],
 
+    // The SAP price list that holds MRP for every principal (by name, as SAP shows it).
+    'sap_mrp_price_list' => env('CRM_SAP_MRP_PRICE_LIST', 'GI Equipment MRP'),
+
     // Warehouse on quotation lines: STK-WH is what most of HWPL's quotations use.
     'quote_warehouse' => env('CRM_QUOTE_WAREHOUSE', 'STK-WH'),
 
