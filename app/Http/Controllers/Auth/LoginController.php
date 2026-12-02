@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Domain\Identity\MobileNumber;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureTwoFactorPassed;
+use App\Models\User;
+use App\Services\LoginOtp;
+use App\Sms\SmsFailed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -14,7 +19,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Staff sign-in, first factor: email and password (docs/SPEC.md section 3.4).
+ * Staff sign-in, first step: email and password (docs/SPEC.md section 3.4).
+ * On success a code is sent to the registered mobile.
  */
 class LoginController extends Controller
 {
@@ -25,7 +31,7 @@ class LoginController extends Controller
         return Inertia::render('Auth/Login');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, LoginOtp $otp): RedirectResponse
     {
         $data = $request->validate([
             'email' => ['required', 'string', 'email'],
@@ -41,7 +47,7 @@ class LoginController extends Controller
         }
 
         // Dealers sign in through their own portal (section 3.4), never here.
-        $ok = Auth::attempt([
+        $ok = Auth::validate([
             'email' => $data['email'],
             'password' => $data['password'],
             'active' => true,
@@ -55,12 +61,28 @@ class LoginController extends Controller
         }
 
         RateLimiter::clear($key);
+        $user = User::where('email', $data['email'])->firstOrFail();
+
+        if (MobileNumber::normalise($user->mobile) === null) {
+            throw ValidationException::withMessages([
+                'email' => 'No mobile number is registered for you, so the sign-in code cannot be sent. Ask the CRM Admin to add it.',
+            ]);
+        }
+
+        try {
+            // A wait means a code was sent moments ago and is still valid: go to the code screen.
+            $otp->send($user, $request->ip());
+        } catch (SmsFailed $e) {
+            Log::warning('Sign-in code not sent', ['user' => $user->id, 'error' => $e->getMessage()]);
+
+            throw ValidationException::withMessages(['email' => 'The sign-in code could not be sent. Try again in a minute.']);
+        }
+
+        Auth::login($user);
         $request->session()->regenerate();
         $request->session()->put(EnsureTwoFactorPassed::SESSION_KEY, false);
 
-        $user = $request->user();
-
-        return redirect()->route($user->hasTwoFactor() ? 'two-factor.challenge' : 'two-factor.setup');
+        return redirect()->route('otp.show');
     }
 
     public function destroy(Request $request): RedirectResponse

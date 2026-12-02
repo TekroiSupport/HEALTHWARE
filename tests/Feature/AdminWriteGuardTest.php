@@ -32,7 +32,7 @@ class AdminWriteGuardTest extends TestCase
 
     private function as(Role $role): static
     {
-        $user = User::factory()->role($role)->withTwoFactor()->create();
+        $user = User::factory()->role($role)->create();
 
         return $this->actingAs($user)->withSession([EnsureTwoFactorPassed::SESSION_KEY => true]);
     }

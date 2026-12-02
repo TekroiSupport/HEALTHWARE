@@ -98,7 +98,8 @@ Every lead, account and BP carries **both a Region and a Cluster** (v3 requireme
 
 ### 3.4 Sign-in
 
-- Staff: email + password with a mandatory second factor (TOTP or OTP to the registered mobile). Session timeout 12 hours on web, 30 days on a registered phone with app lock.
+- Staff: email + password, then a 6-digit code sent by SMS to the registered mobile (decided 3 Dec 2026, replacing the authenticator app). The code is valid for 5 minutes and works once; 5 wrong entries need a new code; a new code can be sent after 30 seconds, at most 5 an hour; only a hash of the code is stored. Session timeout 12 hours on web, 30 days on a registered phone with app lock.
+- SMS goes through a pluggable provider (`SMS_DRIVER`). Until HWPL chooses one [decision D19], codes are written to the server log, which must not be used in production.
 - Dealers: separate sign-in, OTP to the registered mobile.
 - `ADMIN` is blocked (HTTP 403, before validation) on every endpoint that creates or changes a sales record: lead, account, opportunity, quotation, approval decision, demo, activity, order. Admin may change masters and settings, and re-post failed queue jobs.
 
@@ -460,6 +461,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | D16 | "Basic customer profile" fields on a lead | to define with Dr Ramana | Sales |
 | D17 | Hospital profile specialty list | to define with Dr Ramana and Mr Umesh | Sales |
 | D18 | Demo reports beyond R20 | to define | Clinical Apps |
+| D19 | SMS provider for sign-in codes, with DLT registration of sender ID and template | none yet; codes go to the server log until chosen | HWPL IT |
 
 ## 19. SAP-side prerequisites
 

@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    /*
+     * SMS for sign-in codes (docs/SPEC.md section 3.4). Only "log" exists until
+     * Healthware chooses a provider; add its sender class and a driver name here.
+     */
+    'sms' => [
+        'driver' => env('SMS_DRIVER', 'log'),
+        'sender_id' => env('SMS_SENDER_ID', 'HWPLCR'),
+        'otp_template_id' => env('SMS_OTP_TEMPLATE_ID'),
+    ],
+
 ];

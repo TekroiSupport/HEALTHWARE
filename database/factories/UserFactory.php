@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use App\Domain\Identity\Role;
-use App\Domain\Identity\Totp;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -35,6 +34,7 @@ class UserFactory extends Factory
             'role' => Role::Exec,
             'active' => true,
             'company' => 'HWPL',
+            'mobile' => '+91'.fake()->numerify('9#########'),
         ];
     }
 
@@ -53,19 +53,13 @@ class UserFactory extends Factory
         return $this->state(fn () => ['role' => $role]);
     }
 
+    public function withoutMobile(): static
+    {
+        return $this->state(fn () => ['mobile' => null]);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn () => ['active' => false]);
-    }
-
-    /**
-     * A user who has already set up their authenticator app with this secret.
-     */
-    public function withTwoFactor(?string $secret = null): static
-    {
-        return $this->state(fn () => [
-            'two_factor_secret' => $secret ?? Totp::newSecret(),
-            'two_factor_confirmed_at' => now(),
-        ]);
     }
 }
