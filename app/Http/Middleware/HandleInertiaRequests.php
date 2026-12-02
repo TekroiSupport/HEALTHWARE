@@ -34,20 +34,25 @@ class HandleInertiaRequests extends Middleware
                     'roleLabel' => $role->label(),
                 ],
             ],
-            'company' => 'HWPL',
+            'company' => $request->user()?->company ?? 'HWPL',
             'nav' => $role === null ? [] : $this->menu($role),
             'menuKey' => $this->menuKey($request),
+            'flash' => ['status' => $request->session()->get('status')],
         ];
     }
 
     /**
-     * The user's role, or null for a guest. The role column arrives with the sign-in module.
+     * The user's role once both sign-in factors have passed; null before that.
      */
     private function role(Request $request): ?Role
     {
-        $value = $request->user()?->getAttribute('role');
+        $user = $request->user();
 
-        return $value instanceof Role ? $value : (is_string($value) ? Role::tryFrom($value) : null);
+        if ($user === null || $request->session()->get(EnsureTwoFactorPassed::SESSION_KEY) !== true) {
+            return null;
+        }
+
+        return $user->role;
     }
 
     /**

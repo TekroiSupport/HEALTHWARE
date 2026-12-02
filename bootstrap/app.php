@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureTwoFactorPassed;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RejectAdminOnSalesWrite;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             HandleInertiaRequests::class,
         ]);
+        $middleware->alias([
+            'two-factor' => EnsureTwoFactorPassed::class,
+            'sales.write' => RejectAdminOnSalesWrite::class,
+        ]);
+        $middleware->redirectUsersTo(fn () => route('home.index'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

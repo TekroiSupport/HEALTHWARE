@@ -35,7 +35,10 @@ function href(item) {
             <span class="font-semibold text-brand">{{ company }}</span>
             <span class="text-sm text-muted">CRM</span>
             <div class="ml-auto flex items-center gap-3 text-sm">
-                <span v-if="user" class="text-muted">{{ user.name }} · {{ user.roleLabel }}</span>
+                <span v-if="user" class="hidden text-muted sm:inline">{{ user.name }} · {{ user.roleLabel }}</span>
+                <Link v-if="user" href="/logout" method="post" as="button" class="rounded-md px-2 py-1 text-muted underline">
+                    Sign out
+                </Link>
             </div>
         </header>
 

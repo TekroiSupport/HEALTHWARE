@@ -5,7 +5,7 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import AppLayout from './Layouts/AppLayout.vue';
 
 /** Screens drawn without the app frame (no menu exists before sign-in). */
-const BARE = ['Auth/Login'];
+const BARE = ['Auth/Login', 'Auth/TwoFactor', 'Auth/TwoFactorSetup'];
 
 createInertiaApp({
     title: (title) => (title ? `${title} · Healthware CRM` : 'Healthware CRM'),
