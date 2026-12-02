@@ -22,6 +22,6 @@ class SapItem extends Model
 
     protected function casts(): array
     {
-        return ['mrp' => 'decimal:2', 'msp' => 'decimal:2', 'cost' => 'decimal:2', 'is_ultrasound' => 'boolean', 'active' => 'boolean'];
+        return ['mrp' => 'decimal:2', 'msp' => 'decimal:2', 'cost' => 'decimal:2', 'gst_rate' => 'integer', 'is_ultrasound' => 'boolean', 'active' => 'boolean'];
     }
 }

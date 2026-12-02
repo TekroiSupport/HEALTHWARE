@@ -8,7 +8,6 @@ use App\Domain\Demos\DemoFlow;
 use App\Domain\Demos\Pcpndt;
 use App\Domain\Identity\Role;
 use App\Domain\Lookups\LookupList;
-use App\Models\Account;
 use App\Models\Demo;
 use App\Models\DemoEvent;
 use App\Models\DemoUnit;
@@ -22,7 +21,6 @@ use App\Notifications\DemoUpdate;
 use App\Sap\DocumentType;
 use App\Sap\Payloads\DemoDispatchPayload;
 use App\Sap\Payloads\DemoReturnPayload;
-use App\Sap\Payloads\LeadBusinessPartnerPayload;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -263,7 +261,7 @@ final class Demos
 
             $demo->setRelation('unit', $unit);
             $this->queue->add(DocumentType::DemoDelivery, 'create', 'demo', $demo->id, 1,
-                DemoDispatchPayload::from($demo, $demo->account->sap_card_code, (string) config('crm.demo_site_warehouse')), $by->id, $this->customerJob($demo->account, $by));
+                DemoDispatchPayload::from($demo, $demo->account->sap_card_code, (string) config('crm.demo_site_warehouse')), $by->id, app(SapCustomers::class)->jobFor($demo->account, $by, 'dispatch'));
         });
 
         $this->tell(collect([$demo->requester, $demo->engineer]), $demo, 'dispatched to the site');
@@ -365,19 +363,6 @@ final class Demos
     private function needsPcpndt(Demo $demo, DemoUnit $unit): bool
     {
         return $unit->is_ultrasound && ! Pcpndt::covers($this->clearanceUntil($demo), $demo->ends_on->toDateString());
-    }
-
-    /**
-     * The business partner job a document for a new customer waits for, as quotations do.
-     */
-    private function customerJob(Account $account, User $by): ?QueueItem
-    {
-        if ($account->sap_card_code !== null) {
-            return null;
-        }
-
-        return QueueItem::where(['doc_type' => DocumentType::BusinessPartner->value, 'record_type' => 'account', 'record_id' => $account->id])->first()
-            ?? $this->queue->add(DocumentType::BusinessPartner, 'create', 'account', $account->id, 1, LeadBusinessPartnerPayload::from($account), $by->id);
     }
 
     /**

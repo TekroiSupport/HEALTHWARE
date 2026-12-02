@@ -24,5 +24,21 @@ return [
         ->mapWithKeys(fn ($pair) => [trim(explode(':', $pair, 2)[0]) => trim(explode(':', $pair, 2)[1])])
         ->all(),
 
+    // SAP business partners and quotations (checked in HWPL's SAP, December 2026).
+    // Healthware's own GST state: same state means CGST + SGST, else IGST.
+    'company_state' => env('CRM_COMPANY_STATE', 'TS'),
+
+    // Numbering series for new lead business partners. HWPL types lead codes by hand today;
+    // the SAP consultant creates an "L" series and its number goes here (decision D22).
+    'sap_lead_series' => ((int) env('CRM_SAP_LEAD_SERIES', 0)) ?: null,   // 0 or unset: not set up yet
+
+    // Account classification => SAP customer group.
+    'sap_customer_groups' => [
+        'INDIVIDUAL' => 107, 'CORPORATE' => 103, 'GOVERNMENT' => 106, 'TRUST' => 110, 'MEDICAL_COLLEGE' => 108,
+    ],
+
+    // Warehouse on quotation lines: STK-WH is what most of HWPL's quotations use.
+    'quote_warehouse' => env('CRM_QUOTE_WAREHOUSE', 'STK-WH'),
+
     'po_pi_tolerance_percent' => (float) env('CRM_PO_PI_TOLERANCE_PERCENT', 1),
 ];

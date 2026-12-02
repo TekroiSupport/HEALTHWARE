@@ -77,7 +77,7 @@ class AccountsTest extends TestCase
     {
         return array_merge([
             'name' => 'Lotus Hospital', 'classification' => 'CORPORATE', 'address' => '12 Road No. 1',
-            'area' => 'Banjara Hills', 'city' => 'Hyderabad', 'state' => 'Telangana', 'pin' => '500034',
+            'area' => 'Banjara Hills', 'city' => 'Hyderabad', 'state' => 'TS', 'pin' => '500034',
             'phone' => '040 2345 6789', 'gstin' => '36AABCL1234B1ZB', 'beds' => 120, 'ots' => 4,
         ], $overrides);
     }
@@ -146,6 +146,21 @@ class AccountsTest extends TestCase
         $this->assertSame($this->execHyd->id, $a->created_by);
         $this->assertSame('36AABCL1234B1ZB', $a->gstin);
         $this->assertNull($a->sap_card_code, 'the SAP code is never set from a screen');
+    }
+
+    public function test_state_is_sap_s_code_and_must_match_the_gstin(): void
+    {
+        $this->as($this->execHyd)->post('/accounts', $this->valid(['state' => 'Telangana']))
+            ->assertSessionHasErrors(['state' => 'Choose the state from the list.']);
+        $this->as($this->execHyd)->post('/accounts', $this->valid(['state' => 'KT']))
+            ->assertSessionHasErrors(['gstin' => 'This GSTIN is not from Karnataka. Check the state or the GSTIN.']);
+
+        // no state given: it comes from the GSTIN
+        $this->as($this->execHyd)->post('/accounts', $this->valid(['state' => '']))->assertSessionHasNoErrors();
+        $this->assertSame('TS', Account::sole()->state);
+
+        $this->as($this->execHyd)->get('/accounts/new')->assertInertia(fn (Assert $p) => $p->where('options.states.0', ['code' => 'AP', 'label' => 'Andhra Pradesh']));
+        $this->as($this->execHyd)->get('/accounts/'.Account::sole()->id)->assertInertia(fn (Assert $p) => $p->where('account.state', 'Telangana'));
     }
 
     public function test_an_unknown_pin_asks_for_the_cluster(): void

@@ -44,7 +44,7 @@ Browser: field app (PWA)     ┴─>  Laravel API  ─>  CRM_APP database (SQL S
 
 | Table | Source | Columns | Refresh |
 |---|---|---|---|
-| `sap_items` | OITM, ITM1, OITB | ItemCode, ItemName, part number (`SuppCatNum`), principal (item group or `U_PRINCIPAL`), model, MRP price list, MSP (`U_MSP`), is ultrasound (`U_ISULTRASOUND`), serial managed, active | every 15 min by UpdateDate/UpdateTS |
+| `sap_items` | OITM, ITM1, OITB | ItemCode, ItemName, part number (`SuppCatNum`), principal (item group or `U_PRINCIPAL`), model, MRP price list ("GI Equipment MRP"), MSP from the principal's MSP price list [decision D23], GST rate (CRM, seeded from SAP history [decision D24]), is ultrasound (`U_ISULTRASOUND`), serial managed, active | every 15 min by UpdateDate/UpdateTS |
 | `sap_related_items` | UDT `@HW_RELITEM` + sales BOM (OITT/ITT1) | main ItemCode, related ItemCode, relation type (accessory, consumable, compatible), sort | every 15 min |
 | `sap_bps` | OCRD (types C and L) | CardCode, CardName, CardType, GSTIN, phones, email, city, state, `U_REGION`, `U_CLUSTER`, sales employee | every 5 min |
 | `sap_sales_employees` | OSLP | SlpCode, SlpName, active | hourly |
@@ -152,7 +152,7 @@ Codes are stable and used in code and reports; labels can be renamed by Admin. "
 | Customer and dealer BP | SAP | OCRD type C | Finance approves (section 8.2) |
 | Contacts and doctors | CRM | OCPR | CRM → SAP for contacts on a BP |
 | Items, BOM, price lists, MRP | SAP | OITM, OITT, ITM1 | SAP → CRM, 15 min |
-| MSP | SAP | OITM `U_MSP` | SAP → CRM |
+| MSP | SAP | the principal's MSP price lists in ITM1 (e.g. "BK Equipment MSP"), filled by HWPL [D23] | SAP → CRM |
 | Item cost for GM | SAP | OITM / OITW cost | read live, NSM only |
 | Opportunities, incl. robotic | CRM | CRM id on OQUT, ORDR | link only |
 | Quotation versions and categories | CRM | OQUT (issued versions only) | CRM → SAP on issue |
@@ -464,6 +464,9 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | D19 | SMS provider for sign-in codes, with DLT registration of sender ID and template | none yet; codes go to the server log until chosen | HWPL IT |
 | D20 | Cold-call reasons and lead closure reasons | proposed: No budget, No current requirement, Already has equipment, Not the decision maker, Could not reach, Other / Not interested, Duplicate lead, Wrong or invalid contact, Bought from someone else, No response after follow-ups, Other | Sales |
 | D21 | Call / activity outcomes | proposed: Interested, Wants more information, Asked for a demo, Asked for a quotation, Not interested, No response, Asked to call back, Other | Sales |
+| D22 | Codes of new lead business partners (HWPL types L-codes by hand; no series exists) | the SAP consultant creates an "L" numbering series after L13580; the CRM sends it (`CRM_SAP_LEAD_SERIES`). Nothing for a new customer posts until it exists | HWPL IT / SAP consultant |
+| D23 | Where MSP lives (no item field; the per-principal MSP price lists are empty) | HWPL fills the existing MSP price lists; the CRM reads MSP from them | Sales Support |
+| D24 | GST rate of a quotation line (not on SAP items; 91 items appear at two rates) | a rate per item in the CRM, seeded from the rate SAP used most (`crm:seed-gst-rates`), corrected by Sales Support; IGST or CGST + SGST by the customer's state (Telangana = CGST + SGST) | Sales Support / Finance |
 
 ## 19. SAP-side prerequisites
 
@@ -472,15 +475,15 @@ Listed with types and sizes in `sap-setup/manifest.json`. Checked by `php artisa
 | Object | Fields |
 |---|---|
 | OCRD | `U_REGION`, `U_CLUSTER`, `U_CRMUUID` |
-| OITM | `U_MSP`, `U_PRINCIPAL`, `U_ISULTRASOUND` |
+| OITM | `U_PRINCIPAL`, `U_ISULTRASOUND` (MSP comes from price lists [D23]) |
 | OQUT | `U_CRMUUID`, `U_CRMOPP`, `U_CRMVER`, `U_QCAT`, `U_APPROVALID` (header); `U_MSP`, `U_APPROVALID` (lines) |
 | ORDR | `U_CRMUUID`, `U_CRMOPP`, `U_DEALERPO`, `U_ENDUSERPO`, `U_ENDUSER` |
 | OWTR | `U_CRMUUID`; `U_DemoNo` (already in HWPL's SAP) |
 | OINS | `U_INSTREPORT`, `U_CRMUUID` |
 | UDT `@HW_RELITEM` | related items: `U_MAINITEM`, `U_RELITEM`, `U_RELTYPE`, `U_SORT` |
-| `SBO_SP_TransactionNotification` | reject duplicate `U_CRMUUID` on OQUT, ORDR, OWTR; reject ORDR lines below `U_MSP` without `U_APPROVALID` |
+| `SBO_SP_TransactionNotification` | reject duplicate `U_CRMUUID` on OQUT, ORDR, OWTR; reject ORDR lines below the item's MSP price-list price without `U_APPROVALID` |
 
-Also needed: a demo warehouse per region, a read-only SQL login, a Service Layer user with rights to the documents in section 6, and (when available) a read replica for dashboards.
+Also needed: a numbering series for lead business partners [D22]; the MSP price lists filled [D23]; a demo warehouse per region, a read-only SQL login, a Service Layer user with rights to the documents in section 6, and (when available) a read replica for dashboards.
 
 ## 20. Repository, build and deployment
 
