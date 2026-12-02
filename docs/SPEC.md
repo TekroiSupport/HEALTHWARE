@@ -3,12 +3,12 @@
 CRM front end for Healthware Pvt Ltd (HWPL) on SAP Business One (MS SQL Server, company `HWPL_Live`).
 Audience: TEKROI developers and Claude Code sessions working in parallel. Every module builds against this one file.
 
-**Sources, in order of authority:**
-1. `docs/source/Requirements_of_CRM_v3.docx`: HWPL's requirements, revised v3 (a Markdown copy is next to it).
-2. `docs/source/HWPL_CRM_Workflow_Explorer_v3.html`: the workflow spec built from those requirements. It holds the steps, gates, approvals, status models, data ownership and report list.
-3. The clickable prototype (github.com/sivapolu/hwpl-crm-prototype): screen layout and wording only. Its data is made up.
+**Sources:**
+1. **The clickable prototype, accepted by HWPL** (github.com/sivapolu/hwpl-crm-prototype, commit `17e87cc`): `web.html` (desktop) and `mobile.html` (field app). It is the agreed design for **screens, navigation, wording and scope**. Build what it shows. Its data is sample data.
+2. `docs/source/Requirements_of_CRM_v3.docx`: HWPL's requirements, revised v3 (a Markdown copy is next to it). It governs **business rules** behind the screens.
+3. `docs/source/HWPL_CRM_Workflow_Explorer_v3.html`: the workflow spec built from those requirements: steps, gates, approvals, status models, data ownership and report list.
 
-If this file and a source disagree, raise it in the pull request rather than choosing silently. Items marked **[decision]** follow the default in section 18 until HWPL decides otherwise.
+Where the prototype shows less than the requirements, or differently, section 24 says what to build. If this file and a source disagree anywhere else, raise it in the pull request rather than choosing silently. Items marked **[decision]** follow the default in section 18 until HWPL decides otherwise.
 
 ---
 
@@ -444,7 +444,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 |---|---|---|---|
 | D1 | Custom build or off-the-shelf CRM with an SAP B1 connector | custom build (this spec) | Leadership |
 | D2 | Region and Cluster master list and PIN mapping | Sales Ops publishes one list | Sales leadership |
-| D3 | Which roles see MSP on screen | Sales Exec and above | NSM |
+| D3 | Which roles see MSP on screen | Sales Exec and above (as the accepted prototype shows) | NSM |
 | D4 | RM's limit below MSP before NSM is needed | 5% below MSP (setting) | NSM |
 | D5 | Who sees GM besides NSM | NSM only | NSM |
 | D6 | Discount bands for principals other than Richard Wolf | collect from each product head; issue blocked until loaded | Sales Support |
@@ -456,7 +456,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | D12 | Travel expense source | CRM visit log | Finance |
 | D13 | Incentive policy rules | load the written policy; Finance validates | HR, Finance |
 | D14 | WhatsApp provider | WhatsApp Business API with consent | IT |
-| D15 | Scope beyond HWPL (e.g. Theracis, shown in the prototype) | HWPL only for now; data model keeps a company id | Leadership |
+| D15 | Second company (Theracis, shown by the company switch in the accepted prototype) | build the company switch; every record carries a company id; Theracis goes live once its SAP company name and masters are given | Leadership |
 | D16 | "Basic customer profile" fields on a lead | to define with Dr Ramana | Sales |
 | D17 | Hospital profile specialty list | to define with Dr Ramana and Mr Umesh | Sales |
 | D18 | Demo reports beyond R20 | to define | Clinical Apps |
@@ -521,6 +521,93 @@ One module per branch and pull request. Each phase is usable on its own.
 | 6 Robotic | C1–C5 pipeline and R11 |
 | 7 Reports | R01–R27 and the three dashboards, exports, scheduled push |
 | 8 Field app | phone layouts, offline sync, visit check-in, week plan, mobile approvals |
-| 9 Messaging and AI | WhatsApp, follow-up drafts, Account 360 summary, Ask TEKAI, nightly reconciliation |
+| 9 Messaging and AI | WhatsApp, follow-up drafts, Account 360 summary, Ask TEKAI, daily digest, nightly reconciliation |
+
+Modules from section 23 slot in as follows: Universe and Doctors in Phase 1; Library in Phase 1 (needed offline by the field app); Visit plans with activities in Phase 1; Tenders in Phase 2 (they feed opportunities and use tender templates); Toumai programme in Phase 6; dealer secondary sales and service requests in Phase 5; Admin screens grow with each phase.
 
 UI wording follows the prototype and HWPL's terms ("Lead", "Opportunity", "Quotation", "Proforma Invoice", "Not yet posted"). No SAP object codes or field names on user screens.
+
+## 23. Modules from the accepted prototype
+
+These screens are in the accepted prototype but not in the written requirements. They are in scope.
+
+### 23.1 Navigation by role (web)
+
+| Role | Menu |
+|---|---|
+| Sales Exec | Home, Leads, Universe, Accounts, Doctors, Opportunities, Quotations, Approvals (own submissions, read-only), Demos, Toumai programme, Tenders, Events, Visit plans, Forecast, Targets, Serial traceability, Library, Reports |
+| RM | as Sales Exec, plus Dealer orders; Approvals is the RM's queue |
+| NSM | as RM, national scope |
+| Dealer | Dealer home, Price list, Orders & end-user POs, Secondary sales, Serial traceability, Leads to Healthware, Service requests, Library |
+| Admin | Admin, Dealer order approvals, Serial traceability, Reports, Library |
+| Clinical Apps | My clinical desk, Demos & units, Clinical visit plans, Toumai programme, Accounts, Doctors, Library |
+
+The top bar has the company switch (HWPL / Theracis, decision D15), notifications, Export, "Daily digest" on/off and "Ask TEKAI".
+
+Field app screens: Sign-in, Today, Week plan, Log visit, New lead, Account 360, New quote, Approvals (RM), Demos, Demo request, Clinical Apps, Forecast, Targets, Library, Reports (NSM), Admin, Dealer portal, Sync.
+
+### 23.2 Universe (market master)
+
+- Every hospital and doctor in the market, not only SAP customers (prototype: 10,000 hospitals, 25,008 doctors).
+- Filters combine with AND across groups: specialty, procedures per month, OT count, installed equipment (for example no IOUS, competitor ultrasound, Dornier owner), classification, beds, status (customer or prospect). A filter set can be saved as a segment.
+- **Fit score** per hospital and principal, with the reasons listed (department fit, procedure volume, OT count, KOL on staff, no competing install). The scoring rule is a pure function in `app/Domain/`, configurable by Admin.
+- Source and verification shown on each row: SAP BP, field profiling (verified), bought list (not verified).
+- "+ Lead" creates a lead from a Universe row; "+ New account" must search the Universe first.
+- Data scope: an Exec sees their clusters; RM their regions; NSM all.
+
+### 23.3 Doctors
+
+- Doctor master, one doctor linked to many hospitals; primary hospital shown.
+- Specialty, KOL level (national, regional, none), consent per channel (WhatsApp, email) with date, last contact.
+- Doctor engagement / KOL report (prototype report tab).
+
+### 23.4 Tenders
+
+- Capture a tender (for example a GeM bid): portal reference, buyer, item and quantity, estimated value, product offered, owner, linked opportunity.
+- **Go / No-go** decision.
+- Key dates: published, pre-bid, query close, bid due, technical opening, financial opening. Reminders before each.
+- **Compliance matrix** clause by clause: requirement, our response with source document, status (Complied, Deviation, Not complied) and the compliance %.
+- Log of pre-bid queries, competitor representations and corrigenda, with status and response due date.
+- EMD tracking: amount, instrument, submitted, refunded or forfeited.
+- Views by region and RM. Tender win rate report.
+
+### 23.5 Toumai programme (robotic, after sale)
+
+- For each installed or contracted MicroPort Toumai site: programme id, opportunity, site, owner Exec and Clinical Apps engineer.
+- Stages **R1 Site survey → R2 Case scheduling → R3 Surgeon training → R4 Theatre-team training → R5 Go-live**, with cases done and instruments.
+- Section 24 explains how this relates to the C1–C5 robotic sales stages.
+
+### 23.6 Library
+
+- Items by type (brochure, spec sheet, clinical paper, competitor sheet, demo video, price list, training, tender template) and principal, with version, size, languages, update date and download count.
+- Pin for offline use on the field app; share with a contact who has consent.
+- Visibility by role: price lists with MRP and MSP visible to Sales Execs and above; dealer transfer prices only in the dealer portal; dealers never see price lists with MSP or competitor sheets. **Clinical Apps must see clinical papers, training, demo videos, spec sheets and brochures** (the prototype hides everything from them; that is a prototype bug, not the design).
+
+### 23.7 Visit plans, clinical desk and dealer extras
+
+- **Visit plans:** weekly plan by cluster and day, RM approval before Monday, plan vs actual. Clinical Apps have their own visit plans.
+- **My clinical desk** (Clinical Apps): demos, training, post-installation and utilisation visits.
+- **Dealer secondary sales:** what the dealer sold to hospitals; verified entries count toward schemes.
+- **Dealer service requests:** raised to the Healthware service app, with engineer assignment and SLA tracking (integration to be confirmed with the service app owner).
+- **Leads to Healthware:** capital-equipment leads registered by a dealer are routed to the Healthware Exec for that cluster.
+
+### 23.8 Admin
+
+Tabs: Users & territory, Discount bands / MSP, Approval matrix, Product catalog, Picklists, Settings, Audit log. Header tiles: users, hospitals (and unverified), doctors (and consent %), last SAP sync, audit entries. Every change writes an audit row (who, when, old, new).
+
+## 24. Where the prototype and the requirements differ
+
+The prototype is accepted for screens and scope. Where it shows **less** than HWPL's written requirements, we build the requirement inside the prototype's layout. These are the known cases; each is listed in the pull request that builds it.
+
+| # | Topic | Prototype | Requirements v3 | We build |
+|---|---|---|---|---|
+| G1 | Robotic stages | "Robotic R1–R5" are after-sale programme steps (section 23.5) | sales stages C1–C5 with the robotic report fields (section 7.4) | **both**: C1–C5 on the opportunity's robotic tab; R1–R5 in the Toumai programme once C5 is reached |
+| G2 | Forecast | one status per opportunity; month chosen by the user | status per quotation line; month set by the latest document (section 10) | per-line status and the month rule, in the prototype's forecast screen (Exec commit, RM override, by month × status) |
+| G3 | BOM per prospect | not shown | BOM lines with quantity on each opportunity, tracked across versions | BOM lines on the opportunity and report R12 |
+| G4 | Customer creation | not shown | lead BP → customer BP with GSTIN, PAN and Finance approval (section 8.2) | as section 8.2 |
+| G5 | Travel expenditure | not shown | in dashboards and reports | from visit check-in distance (decision D12), report R23 |
+| G6 | AMC and warranty renewals | not shown | report R27 | report R27 |
+| G7 | Reports | 8 report tabs (pipeline by stage/region, sales vs target, discount & approval TAT, demo conversion, tender win rate, doctor engagement/KOL, AR ageing, visit compliance) | 27 reports (section 16) | all 27 plus the prototype's tender win rate, doctor engagement and visit compliance |
+| G8 | Robotic close | not shown | C5 needs PO and 10% advance in SAP | as section 7.4 |
+
+Prototype bugs not to copy: Clinical Apps see an empty library (section 23.6); the field app requests a missing `hw-data.js`; numbers must always use Indian digit grouping (10,000 not 10000); singular/plural agreement ("1 installed site").
