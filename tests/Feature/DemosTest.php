@@ -114,7 +114,7 @@ class DemosTest extends TestCase
         $this->assertSame(4, DemoUnit::count());
         $this->assertTrue($this->us1001->is_ultrasound);            // from the item
         $this->assertFalse($this->rw2001->is_ultrasound);
-        $this->assertSame('DEMO-S', $this->us1001->warehouse_code);
+        $this->assertSame('DEMO-HYD', $this->us1001->warehouse_code);
 
         $bad = tempnam(sys_get_temp_dir(), 'du');
         file_put_contents($bad, "serial,item_code,model,principal,ultrasound,region,warehouse,location,condition,active,cost_per_demo\n"

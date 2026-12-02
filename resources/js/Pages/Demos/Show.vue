@@ -10,6 +10,11 @@ const props = defineProps({
     can: { type: Object, required: true },
     engineers: { type: Array, default: () => [] },
     items: { type: Array, default: () => [] },
+    pcpndt: { type: Object, default: null },
+    feedback: { type: Object, default: null },
+    questions: { type: Array, default: () => [] },
+    movement: { type: Object, required: true },
+    postings: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -30,6 +35,21 @@ const cancel = useForm({ reason: '' });
 const extend = useForm({ ends_on: '', reason: '' });
 const decide = useForm({ action: 'approve', remarks: '' });
 const done = { preserveScroll: true, onSuccess: () => (mode.value = null) };
+
+// PCPNDT: one upload form, the document chosen per row
+const upload = useForm({ doc_type: '', file: null });
+function sendFile(code, event) {
+    upload.doc_type = code;
+    upload.file = event.target.files[0] ?? null;
+    upload.post(`/demos/${d.value.id}/pcpndt/documents`, { preserveScroll: true, forceFormData: true, onFinish: () => (event.target.value = '') });
+}
+const clear = useForm({ valid_until: '' });
+
+const dispatchForm = useForm({ remarks: '' });
+const back = useForm({ returned_on: localDate(0), condition: 'GOOD', remarks: '' });
+const fb = useForm({ report: '', given_by: '', remarks: '', scores: {} });
+const simple = useForm({});
+const postingText = (p) => (p.status === 'posted' ? `In SAP${p.docNum ? ' · no. ' + p.docNum : ''}` : p.status === 'failed' ? 'Failed' : 'Not yet posted');
 
 function sendApprove() {
     approve.transform((f) => (f.change_lines ? f : { cae_id: f.cae_id, remarks: f.remarks || null })).post(`/demos/${d.value.id}/approve`, done);
@@ -107,6 +127,140 @@ const minExtension = computed(() => (nextDay.value > localDate(0) ? nextDay.valu
                         <span class="whitespace-nowrap">× {{ l.quantity }}</span>
                     </li>
                 </ul>
+            </section>
+
+            <section v-if="pcpndt" class="rounded-xl border bg-card" :class="demo.status === 'PCPNDT_PENDING' ? 'border-warn' : 'border-line'">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+                    <h2 class="font-semibold">PCPNDT · {{ demo.account }}</h2>
+                    <span v-if="pcpndt.validUntil" class="text-sm" :class="pcpndt.covers ? 'text-brand' : 'text-bad'">
+                        Cleared, valid until {{ pcpndt.validUntil }}<template v-if="!pcpndt.covers"> · does not cover this demo</template>
+                    </span>
+                    <span v-else class="text-sm text-warn">Not cleared yet</span>
+                </div>
+                <p class="px-4 pt-3 text-sm text-muted">Needed before an ultrasound unit moves. Kept for the site: later demos there reuse them while the clearance is valid.</p>
+                <ul class="divide-y divide-line">
+                    <li v-for="doc in pcpndt.documents" :key="doc.code" class="flex flex-wrap items-start justify-between gap-2 px-4 py-3 text-sm">
+                        <div class="min-w-0">
+                            <p class="font-medium"><span :class="doc.files.length ? 'text-brand' : 'text-bad'">{{ doc.files.length ? '✓' : '✗' }}</span> {{ doc.label }}</p>
+                            <p v-for="f in doc.files" :key="f.id" class="text-muted">
+                                <a :href="`/pcpndt-documents/${f.id}`" class="text-brand underline">{{ f.name }}</a> · {{ f.at }}<template v-if="f.by"> · {{ f.by }}</template>
+                            </p>
+                        </div>
+                        <label v-if="can.uploadPcpndt" class="cursor-pointer rounded-lg border border-line px-3 py-1.5 hover:border-brand">
+                            {{ doc.files.length ? 'Add newer file' : 'Upload' }}
+                            <input type="file" accept=".pdf,.jpg,.jpeg,.png" class="sr-only" :aria-label="`Upload ${doc.label}`" @change="sendFile(doc.code, $event)" />
+                        </label>
+                    </li>
+                </ul>
+                <p v-if="upload.errors.file || upload.errors.doc_type" class="px-4 pb-3 text-sm text-bad" role="alert">{{ upload.errors.file || upload.errors.doc_type }}</p>
+                <p v-if="upload.progress" class="px-4 pb-3 text-sm text-muted">Uploading {{ upload.progress.percentage }}%</p>
+                <form v-if="can.clearPcpndt" class="flex flex-wrap items-end gap-3 border-t border-line p-4" novalidate @submit.prevent="clear.post(`/demos/${demo.id}/pcpndt/clear`, { preserveScroll: true })">
+                    <Field id="valid_until" label="Registration valid until" :error="clear.errors.valid_until" required>
+                        <input id="valid_until" v-model="clear.valid_until" type="date" :min="demo.endsOn" :class="input" />
+                    </Field>
+                    <button type="submit" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink disabled:opacity-60" :disabled="clear.processing">Clear PCPNDT</button>
+                    <p v-if="errors.pcpndt" class="w-full text-sm text-bad" role="alert">{{ errors.pcpndt }}</p>
+                </form>
+            </section>
+
+            <section v-if="movement.dispatchedAt || can.dispatch" class="rounded-xl border border-line bg-card p-4 text-sm">
+                <h2 class="font-semibold">Movement</h2>
+                <dl class="mt-2 grid gap-2 sm:grid-cols-3">
+                    <div><dt class="text-muted">Dispatched</dt><dd>{{ movement.dispatchedAt ?? '—' }}</dd></div>
+                    <div><dt class="text-muted">At site</dt><dd>{{ movement.atSiteAt ?? '—' }}</dd></div>
+                    <div><dt class="text-muted">Back</dt><dd>{{ movement.returnedOn ?? '—' }}<template v-if="movement.returnCondition"> · {{ movement.returnCondition }}</template></dd></div>
+                </dl>
+                <ul v-if="postings.length" class="mt-3 space-y-1">
+                    <li v-for="(p, i) in postings" :key="i">
+                        <span class="text-muted">{{ p.label }}:&nbsp;</span>
+                        <span :class="p.status === 'failed' ? 'font-medium text-bad' : p.status === 'posted' ? 'text-brand' : 'text-warn'">{{ postingText(p) }}</span>
+                        <span v-if="p.status === 'failed' && p.error" class="text-bad"> · {{ p.error }}</span>
+                    </li>
+                </ul>
+                <p v-if="errors.dispatch" class="mt-3 rounded-lg bg-bad px-3 py-2 text-white" role="alert">{{ errors.dispatch }}</p>
+
+                <form v-if="can.dispatch" class="mt-4 flex flex-wrap items-end gap-3" novalidate @submit.prevent="dispatchForm.post(`/demos/${demo.id}/dispatch`, { preserveScroll: true })">
+                    <Field id="d-remarks" label="Remarks" :error="dispatchForm.errors.remarks" class="min-w-0 flex-1">
+                        <input id="d-remarks" v-model="dispatchForm.remarks" :class="input" maxlength="1000" placeholder="Courier, docket no." />
+                    </Field>
+                    <button type="submit" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink disabled:opacity-60" :disabled="dispatchForm.processing">Dispatch</button>
+                </form>
+                <button v-if="can.arrive" type="button" class="mt-4 rounded-lg border border-line px-4 py-2" :disabled="simple.processing" @click="simple.post(`/demos/${demo.id}/arrive`, { preserveScroll: true })">Mark at site</button>
+
+                <form v-if="can.receive" class="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2" novalidate @submit.prevent="back.post(`/demos/${demo.id}/return`, { preserveScroll: true })">
+                    <Field id="returned_on" label="Back in the warehouse on" :error="back.errors.returned_on" required>
+                        <input id="returned_on" v-model="back.returned_on" type="date" :min="movement.dispatchedOn" :max="localDate(0)" :class="input" />
+                    </Field>
+                    <fieldset>
+                        <legend class="text-sm font-medium">Checked on return <span class="text-bad">*</span></legend>
+                        <div class="mt-2 flex gap-4">
+                            <label class="flex items-center gap-2"><input v-model="back.condition" type="radio" value="GOOD" /> Good, ready</label>
+                            <label class="flex items-center gap-2"><input v-model="back.condition" type="radio" value="NEEDS_SERVICE" /> Needs service</label>
+                        </div>
+                    </fieldset>
+                    <Field id="b-remarks" label="Remarks" :error="back.errors.remarks" :required="back.condition === 'NEEDS_SERVICE'" class="sm:col-span-2">
+                        <input id="b-remarks" v-model="back.remarks" :class="input" maxlength="1000" placeholder="Kit complete, cleaned, function test" />
+                    </Field>
+                    <button type="submit" class="w-fit rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink disabled:opacity-60" :disabled="back.processing">Record return</button>
+                </form>
+            </section>
+
+            <section v-if="can.feedback" class="rounded-xl border border-brand bg-card p-4">
+                <h2 class="font-semibold">Engineer's report and customer feedback</h2>
+                <p class="mt-1 text-sm text-muted">Both are needed to close the demo.</p>
+                <form class="mt-4 space-y-4" novalidate @submit.prevent="fb.post(`/demos/${demo.id}/feedback`, { preserveScroll: true })">
+                    <Field id="report" label="Engineer's report" :error="fb.errors.report" required>
+                        <textarea id="report" v-model="fb.report" :class="input" rows="4" maxlength="5000" placeholder="Cases done, how the unit performed, questions raised" />
+                    </Field>
+                    <fieldset>
+                        <legend class="text-sm font-medium">Customer feedback, 1 (poor) to 5 (excellent) <span class="text-bad">*</span></legend>
+                        <p v-if="fb.errors.scores" class="text-sm text-bad" role="alert">{{ fb.errors.scores }}</p>
+                        <div v-for="q in questions" :key="q.code" class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-sm">{{ q.label }}</span>
+                            <span class="flex gap-1" role="radiogroup" :aria-label="q.label">
+                                <button
+                                    v-for="n in 5"
+                                    :key="n"
+                                    type="button"
+                                    role="radio"
+                                    :aria-checked="fb.scores[q.code] === n"
+                                    :aria-label="`${q.label}: ${n}`"
+                                    class="size-9 rounded-md border text-sm"
+                                    :class="fb.scores[q.code] === n ? 'border-brand bg-brand text-brand-ink' : 'border-line'"
+                                    @click="fb.scores[q.code] = n"
+                                >
+                                    {{ n }}
+                                </button>
+                            </span>
+                        </div>
+                    </fieldset>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <Field id="given_by" label="Given by" :error="fb.errors.given_by" required hint="Name and role at the site">
+                            <input id="given_by" v-model="fb.given_by" :class="input" maxlength="150" />
+                        </Field>
+                        <Field id="fb-remarks" label="Customer's remarks" :error="fb.errors.remarks">
+                            <input id="fb-remarks" v-model="fb.remarks" :class="input" maxlength="2000" />
+                        </Field>
+                    </div>
+                    <p v-if="fb.errors.status" class="text-sm text-bad" role="alert">{{ fb.errors.status }}</p>
+                    <button type="submit" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink disabled:opacity-60" :disabled="fb.processing">Save feedback</button>
+                </form>
+            </section>
+
+            <section v-if="feedback" class="rounded-xl border border-line bg-card p-4 text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-semibold">Feedback · {{ feedback.score }} / 5</h2>
+                    <span class="text-muted">{{ feedback.givenBy }} · {{ feedback.at }}</span>
+                </div>
+                <ul class="mt-3 space-y-1">
+                    <li v-for="a in feedback.answers" :key="a.question" class="flex justify-between gap-3">
+                        <span>{{ a.question }}</span><span class="font-medium">{{ a.score }} / 5</span>
+                    </li>
+                </ul>
+                <p v-if="feedback.remarks" class="mt-3"><span class="text-muted">Customer:</span> {{ feedback.remarks }}</p>
+                <p class="mt-3 text-muted">Engineer's report</p>
+                <p class="whitespace-pre-line">{{ feedback.report }}</p>
+                <button v-if="can.close" type="button" class="mt-4 rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink disabled:opacity-60" :disabled="simple.processing" @click="simple.post(`/demos/${demo.id}/close`, { preserveScroll: true })">Close demo</button>
             </section>
 
             <section v-if="can.approve || can.reject || can.cancel || can.extend || can.decideExtension" class="rounded-xl border border-line bg-card p-4">

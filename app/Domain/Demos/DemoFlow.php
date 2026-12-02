@@ -10,7 +10,8 @@ use App\Domain\Identity\Role;
  * → Feedback done → Closed; Requested or Approved → Cancelled; Requested → Rejected.
  *
  * An ultrasound demo goes from Requested to PCPNDT pending on approval, and to Approved
- * when Regulatory clears the documents: Approved always means "may be dispatched".
+ * when Regulatory clears the documents: Approved always means "may be dispatched". A
+ * site whose PCPNDT clearance on file covers the demo goes straight to Approved.
  *
  * Pure.
  */
@@ -81,8 +82,10 @@ final class DemoFlow
 
     /**
      * Where an action leads from a status, or null when it is not allowed from there.
+     *
+     * @param  bool  $needsPcpndt  an ultrasound demo at a site without a clearance that covers it
      */
-    public static function next(string $status, string $action, bool $ultrasound): ?string
+    public static function next(string $status, string $action, bool $needsPcpndt): ?string
     {
         $move = self::MOVES[$action] ?? null;
         if ($move === null || ! in_array($status, $move[0], true)) {
@@ -90,7 +93,7 @@ final class DemoFlow
         }
 
         return match ($action) {
-            'approve' => $ultrasound ? self::PCPNDT_PENDING : self::APPROVED,
+            'approve' => $needsPcpndt ? self::PCPNDT_PENDING : self::APPROVED,
             'reject' => self::REJECTED,
             'cancel' => self::CANCELLED,
             'clear_pcpndt' => self::APPROVED,
