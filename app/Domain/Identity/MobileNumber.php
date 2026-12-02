@@ -27,6 +27,14 @@ final class MobileNumber
     }
 
     /**
+     * For screens: "+91 98480 12345".
+     */
+    public static function display(?string $normalised): ?string
+    {
+        return $normalised === null ? null : substr($normalised, 0, 3).' '.substr($normalised, 3, 5).' '.substr($normalised, 8);
+    }
+
+    /**
      * For screens: "+91 ••••• ••345". Shows enough to recognise the number, not enough to use it.
      */
     public static function masked(string $normalised): string

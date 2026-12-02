@@ -40,6 +40,8 @@ class OtpTest extends TestCase
 
     public function test_mobile_is_masked_on_screen(): void
     {
+        $this->assertSame('+91 98480 12345', MobileNumber::display('+919848012345'));
+        $this->assertNull(MobileNumber::display(null));
         $this->assertSame('+91 ••••• ••345', MobileNumber::masked('+919848012345'));
     }
 

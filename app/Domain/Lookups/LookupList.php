@@ -34,6 +34,8 @@ enum LookupList: string
     case EquipmentStatus = 'equipment_status';
     case QuoteCategory = 'quote_category';
     case AccountTag = 'account_tag';
+    case KolLevel = 'kol_level';
+    case ConsentSource = 'consent_source';
 
     public const OTHER = 'OTHER';
 
@@ -107,6 +109,11 @@ enum LookupList: string
                 'PAED_SURGERY' => 'Paediatric surgery', 'EMERGENCY' => 'Emergency', self::OTHER => 'Other clinical',
             ],
             self::AccountTag => ['KEY' => 'Key account', 'TENDER' => 'Tender', 'CONSUMABLES' => 'Consumables'],
+            self::KolLevel => ['NATIONAL' => 'KOL · National', 'REGIONAL' => 'KOL · Regional'],
+            self::ConsentSource => [
+                'WRITTEN' => 'Signed form', 'WHATSAPP_OPT_IN' => 'Opt-in message on WhatsApp', 'EMAIL_REPLY' => 'Reply by email',
+                'VERBAL' => 'Told the Sales Exec in person', 'WITHDRAWN_BY_DOCTOR' => 'Doctor asked to stop', self::OTHER => 'Other',
+            ],
             self::ProductCategory, self::ColdCallReason, self::CallOutcome,
             self::ClosureReason, self::Competitor, self::EquipmentStatus => [],
         };
