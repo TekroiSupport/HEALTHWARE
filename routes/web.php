@@ -2,7 +2,7 @@
 
 use App\Domain\Identity\Navigation;
 use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\Auth\OtpController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -13,14 +13,13 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/two-factor/setup', [TwoFactorController::class, 'setup'])->name('two-factor.setup');
-    Route::post('/two-factor/setup', [TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
-    Route::get('/two-factor', [TwoFactorController::class, 'challenge'])->name('two-factor.challenge');
-    Route::post('/two-factor', [TwoFactorController::class, 'verify'])->name('two-factor.verify');
+    Route::get('/verify', [OtpController::class, 'show'])->name('otp.show');
+    Route::post('/verify', [OtpController::class, 'verify'])->middleware('throttle:10,1')->name('otp.verify');
+    Route::post('/verify/resend', [OtpController::class, 'resend'])->middleware('throttle:6,1')->name('otp.resend');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });
 
-// The app: both sign-in factors passed
+// The app: password and SMS code both passed
 Route::middleware(['auth', 'two-factor'])->group(function () {
     Route::get('/', fn () => Inertia::render('Home'))->name('home.index');
 

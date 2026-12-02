@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domain\Identity\Hierarchy;
+use App\Domain\Identity\MobileNumber;
 use App\Domain\Identity\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
@@ -11,8 +12,8 @@ use Illuminate\Support\Str;
 
 /**
  * Create a user from the server console. Used for the first accounts, before the
- * Admin screens exist. The temporary password is printed once; the user sets up
- * their authenticator app at first sign-in.
+ * Admin screens exist. The temporary password is printed once. Every sign-in also
+ * needs a code sent by SMS to the mobile given here.
  */
 class CreateUser extends Command
 {
@@ -20,6 +21,7 @@ class CreateUser extends Command
         {email : Sign-in email}
         {name : Full name}
         {role : One of '.'EXEC, RM, NSM, SUPPORT, MKT, DEMOAPP, CAE, WH, REG, FIN, PURCH, ADMIN}
+        {mobile : Mobile number for sign-in codes, e.g. 9848012345}
         {--manager= : Email of the manager (required for EXEC, CAE and RM)}
         {--slp= : SAP sales employee code}';
 
@@ -52,6 +54,18 @@ class CreateUser extends Command
             return self::FAILURE;
         }
 
+        $mobile = MobileNumber::normalise((string) $this->argument('mobile'));
+        if ($mobile === null) {
+            $this->error('The mobile number must be an Indian mobile: ten digits starting 6 to 9.');
+
+            return self::FAILURE;
+        }
+        if (User::where('mobile', $mobile)->exists()) {
+            $this->error('Another user already has this mobile number.');
+
+            return self::FAILURE;
+        }
+
         $manager = null;
         if ($this->option('manager') !== null) {
             $manager = User::where('email', $this->option('manager'))->first();
@@ -76,6 +90,7 @@ class CreateUser extends Command
             'email' => $this->argument('email'),
             'name' => $this->argument('name'),
             'role' => $role,
+            'mobile' => $mobile,
             'manager_id' => $manager?->id,
             'sap_slp_code' => $this->option('slp'),
             'password' => $password,
@@ -83,7 +98,7 @@ class CreateUser extends Command
 
         $this->info("Created {$user->name} ({$role->label()}).");
         $this->line("Temporary password: {$password}");
-        $this->line('Share it privately. The user sets up their authenticator app at first sign-in.');
+        $this->line('Share it privately. Sign-in codes go by SMS to '.MobileNumber::masked($mobile).'.');
 
         return self::SUCCESS;
     }

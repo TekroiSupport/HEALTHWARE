@@ -23,7 +23,7 @@ use Illuminate\Notifications\Notifiable;
     'name', 'email', 'password', 'role', 'approver_roles', 'manager_id', 'mobile',
     'sap_slp_code', 'dealer_card_code', 'company', 'active',
 ])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_last_step'])]
+#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -40,8 +40,6 @@ class User extends Authenticatable
             'role' => Role::class,
             'approver_roles' => 'array',
             'active' => 'boolean',
-            'two_factor_secret' => 'encrypted',
-            'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
     }
@@ -105,11 +103,6 @@ class User extends Authenticatable
     public function hasRole(Role $role): bool
     {
         return $this->role === $role || in_array($role->value, $this->approver_roles ?? [], true);
-    }
-
-    public function hasTwoFactor(): bool
-    {
-        return $this->two_factor_confirmed_at !== null && $this->two_factor_secret !== null;
     }
 
     /**

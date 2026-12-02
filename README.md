@@ -18,7 +18,7 @@ Clickable prototype for flow review: https://sivapolu.github.io/hwpl-crm-prototy
 
 ## Status
 
-Phase 0 (foundation) in progress: project setup, sign-in, and Region/Cluster/dropdown masters done. Build order is in `docs/SPEC.md` section 22.
+Phase 0 (foundation) in progress: project setup, sign-in (password + SMS code), and Region/Cluster/dropdown masters done. Build order is in `docs/SPEC.md` section 22.
 
 ## Run it locally
 
@@ -56,18 +56,20 @@ php artisan crm:import-territory territory.csv --apply
 Until the Admin screens exist, create users on the server. Create the reporting line from the top: the NSM, then the RMs, then their Sales Execs.
 
 ```bash
-php artisan crm:create-user nsm@healthwareindia.com "Rajiv Menon" NSM
+php artisan crm:create-user nsm@healthwareindia.com "Rajiv Menon" NSM 9000000001
 ```
 
 ```bash
-php artisan crm:create-user meera.nair@healthwareindia.com "Meera Nair" RM --manager=nsm@healthwareindia.com
+php artisan crm:create-user meera.nair@healthwareindia.com "Meera Nair" RM 9000000002 --manager=nsm@healthwareindia.com
 ```
 
 ```bash
-php artisan crm:create-user anand.rao@healthwareindia.com "Anand Rao" EXEC --manager=meera.nair@healthwareindia.com --slp=12
+php artisan crm:create-user anand.rao@healthwareindia.com "Anand Rao" EXEC 9848012345 --manager=meera.nair@healthwareindia.com --slp=12
 ```
 
-Each command prints a temporary password once. At first sign-in the user sets up an authenticator app (Google or Microsoft Authenticator); after that, every sign-in asks for its 6-digit code.
+The last argument is the user's mobile. Each command prints a temporary password once. Every sign-in asks for the password, then a 6-digit code sent by SMS to that mobile.
+
+No SMS provider is set up yet (`SMS_DRIVER=log`): the code is written to `storage/logs/laravel.log` instead of being sent. That is for testing only; production needs a provider with DLT registration.
 
 Then set what each person covers: regions for an RM, clusters for a Sales Exec or Clinical Apps engineer.
 

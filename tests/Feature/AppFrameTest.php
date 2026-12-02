@@ -15,7 +15,7 @@ class AppFrameTest extends TestCase
 
     private function signedIn(Role $role): static
     {
-        $user = User::factory()->role($role)->withTwoFactor()->create(['name' => 'Anand Rao']);
+        $user = User::factory()->role($role)->create(['name' => 'Anand Rao']);
 
         return $this->actingAs($user)->withSession([EnsureTwoFactorPassed::SESSION_KEY => true]);
     }

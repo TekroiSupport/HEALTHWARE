@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Every app screen needs both sign-in factors (docs/SPEC.md section 3.4).
+ * Every app screen needs both sign-in steps: password, then the code sent by SMS
+ * (docs/SPEC.md section 3.4).
  *
  * A user who is deactivated while signed in is signed out on their next request.
  */
@@ -32,7 +33,7 @@ class EnsureTwoFactorPassed
         }
 
         if ($request->session()->get(self::SESSION_KEY) !== true) {
-            return redirect()->route($user->hasTwoFactor() ? 'two-factor.challenge' : 'two-factor.setup');
+            return redirect()->route('otp.show');
         }
 
         return $next($request);
