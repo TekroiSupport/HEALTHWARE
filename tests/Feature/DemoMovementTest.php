@@ -61,6 +61,8 @@ class DemoMovementTest extends TestCase
         parent::setUp();
         Queue::fake(); // the posting worker is tested on its own; here we check what gets queued
         Storage::fake('local');
+        // the settings, as config/crm.php defaults them, whatever the environment says
+        config(['crm.demo_site_warehouse' => 'DEMO-CUS', 'crm.demo_return_partners' => ['DEMO-HYD' => 'C00963', 'DEMO-MUM' => 'C00967']]);
         $this->travelTo('2027-01-04 10:00:00');
         Lookup::seedDefaults();
         Principal::seedDefaults();
