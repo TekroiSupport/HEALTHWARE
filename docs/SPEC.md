@@ -34,7 +34,7 @@ Browser: field app (PWA)     ┴─>  Laravel API  ─>  CRM_APP database (SQL S
                                   Notifier     ─>  email (SMTP), WhatsApp Business API, in-app / push
 ```
 
-- Stack: **Laravel 13, PHP 8.3, Inertia + Vue 3, SQL Server** (`pdo_sqlsrv`), the same as Bonton POS so code and conventions carry over.
+- Stack: **Laravel 13, PHP 8.3, Inertia + Vue 3, SQL Server** (`pdo_sqlsrv`).
 - The field app is the same codebase served as a PWA with phone layouts (360 px and 390 px wide). It must work with poor signal: queue visit logs, leads and activities locally and sync when back online (section 14).
 - Publish over HTTPS through a Cloudflare tunnel. Never expose 1433 or 50000.
 - Service Layer: pool of 4 logged-in sessions, reuse `B1SESSION` + `ROUTEID`, re-login on 401 and retry once. Never log in per request.
@@ -480,15 +480,13 @@ Also needed: a demo warehouse per region, a read-only SQL login, a Service Layer
 
 ## 20. Repository, build and deployment
 
-Same model as Bonton POS:
-
 - One private repo, **Laravel + Inertia + Vue together**. `main` = production, `develop` = staging (test company, e.g. `HWPL_TEST`). Work on short feature branches, one module per branch, merged by pull request with green checks.
 - In the repo: `docs/SPEC.md` (this file), `docs/source/` (HWPL's documents), `CLAUDE.md`, `.env.example`, `sap-setup/`.
 - Never in the repo: `.env`, passwords, SQL logins, customer data, backups.
 - Checks on every push: `composer install`, `npm ci`, `npm run build`; unit tests (mandatory suites in section 21); Pint and Larastan.
 - Deploy on merge through a self-hosted runner on the app server (no inbound port): release folders, shared `.env` and storage, `migrate --force` (CRM_APP only), `sap:preflight`, switch, `queue:restart`, `/health`, automatic rollback on failure.
 - `/health` checks: SQL read on `HWPL_Live`, Service Layer login, queue worker heartbeat, cache freshness, count of failed postings.
-- Hosting [to confirm]: the same Windows server as SAP or a VM beside it, as in Bonton POS section 13.7.
+- Hosting [to confirm]: the same Windows server as SAP or a VM beside it. On Windows: Apache with PHP (no IIS) bound to 127.0.0.1, the queue worker and scheduler as Windows services, `cloudflared` for HTTPS access, and a self-hosted GitHub Actions runner for deploys. Assets and `vendor/` are built in CI, so the server needs PHP only.
 
 ## 21. Test gates
 
