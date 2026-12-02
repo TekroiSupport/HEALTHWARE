@@ -134,7 +134,10 @@ enum LookupList: string
                 'NOT_INTERESTED' => 'Not interested', 'DUPLICATE' => 'Duplicate lead', 'INVALID_CONTACT' => 'Wrong or invalid contact',
                 'BOUGHT_ELSEWHERE' => 'Bought from someone else', 'NO_RESPONSE' => 'No response after follow-ups', self::OTHER => 'Other',
             ],
-            self::CallOutcome, self::Competitor, self::EquipmentStatus => [],
+            self::Competitor => [ // the competitors the accepted prototype's library names; Admin adds the rest
+                'KARL_STORZ' => 'Karl Storz', 'OLYMPUS' => 'Olympus', self::OTHER => 'Other',
+            ],
+            self::CallOutcome, self::EquipmentStatus => [],
         };
     }
 

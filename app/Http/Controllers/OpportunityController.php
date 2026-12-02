@@ -1,0 +1,376 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domain\Leads\LeadFlow;
+use App\Domain\Leads\LeadStatus;
+use App\Domain\Lookups\LookupList;
+use App\Domain\Opportunities\Stage;
+use App\Domain\Opportunities\StageGate;
+use App\Models\Account;
+use App\Models\Doctor;
+use App\Models\Lead;
+use App\Models\Lookup;
+use App\Models\Opportunity;
+use App\Models\OpportunityHistory;
+use App\Models\Principal;
+use App\Models\User;
+use App\Services\Opportunities;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Opportunities, stages A to F (docs/SPEC.md sections 7.3 and 7.5; board from the accepted prototype).
+ */
+class OpportunityController extends Controller
+{
+    private const CARDS_PER_STAGE = 8;
+
+    private const PAGE_SIZE = 40;
+
+    public function __construct(private readonly Opportunities $opportunities) {}
+
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $view = $request->query('view') === 'list' ? 'list' : 'board';
+        $mine = $request->boolean('mine');
+        $stage = Stage::tryFrom((string) $request->query('stage'));
+        $base = Opportunity::query()->visibleTo($user)->when($mine, fn (Builder $q) => $q->where('owner_id', $user->id));
+        $labels = $this->labels();
+
+        $totals = (clone $base)->toBase()->selectRaw(
+            "COUNT(*) AS total,
+             SUM(CASE WHEN stage IN ('A','B','C','D') THEN 1 ELSE 0 END) AS open_count,
+             SUM(CASE WHEN stage IN ('A','B','C','D') THEN expected_value ELSE 0 END) AS open_value,
+             SUM(CASE stage WHEN 'A' THEN expected_value * 0.1 WHEN 'B' THEN expected_value * 0.3
+                 WHEN 'C' THEN expected_value * 0.5 WHEN 'D' THEN expected_value * 0.7 ELSE 0 END) AS weighted"
+        )->first();
+
+        $card = fn (Opportunity $o) => [
+            'id' => $o->id,
+            'title' => $o->title,
+            'account' => $o->account->name,
+            'owner' => $o->owner?->name,
+            'value' => (float) $o->expected_value,
+            'closeOn' => $o->expected_close_on->format('M Y'),
+            'stage' => $o->stage->value,
+            'stageLabel' => $o->stage->label(),
+            'principal' => $o->principal->name,
+            'source' => $labels['source'][$o->source] ?? $o->source,
+            'ageDays' => (int) $o->created_at->diffInDays(now()),
+        ];
+
+        $props = [
+            'view' => $view,
+            'mine' => $mine,
+            'totals' => [
+                'total' => (int) $totals->total,
+                'open' => (int) $totals->open_count,
+                'openValue' => (float) $totals->open_value,
+                'weighted' => (float) $totals->weighted,
+            ],
+            'canCreate' => $user->role->maySell(),
+        ];
+
+        if ($view === 'board') {
+            $columns = [];
+            foreach ([...Stage::open(), Stage::F, Stage::E] as $s) {
+                $q = (clone $base)->where('stage', $s->value);
+                $columns[] = [
+                    'stage' => $s->value,
+                    'label' => $s->label(),
+                    'count' => (clone $q)->count(),
+                    'value' => (float) (clone $q)->sum('expected_value'),
+                    'cards' => $q->with(['account:id,name', 'owner:id,name', 'principal:id,name'])
+                        ->orderByDesc('expected_value')->limit(self::CARDS_PER_STAGE)->get()->map($card),
+                    'next' => match ($s) {
+                        Stage::A => 'B', Stage::B => 'C', Stage::C => 'D', Stage::D => 'F', default => null
+                    },
+                ];
+            }
+
+            return Inertia::render('Opportunities/Index', $props + ['columns' => $columns]);
+        }
+
+        $list = (clone $base)
+            ->when($stage, fn (Builder $q) => $q->where('stage', $stage->value))
+            ->with(['account:id,name', 'owner:id,name', 'principal:id,name'])
+            ->orderByDesc('expected_value')
+            ->paginate(self::PAGE_SIZE)->withQueryString()
+            ->through($card);
+
+        return Inertia::render('Opportunities/Index', $props + ['list' => $list, 'stage' => $stage?->value]);
+    }
+
+    public function create(Request $request): Response|RedirectResponse
+    {
+        $user = $request->user();
+        $lead = null;
+        $labels = $this->labels();
+
+        if ($request->filled('lead')) {
+            $lead = Lead::query()->visibleTo($user)->findOrFail($request->integer('lead'));
+            if ($lead->status !== LeadStatus::Qualified) {
+                return redirect()->route('leads.show', $lead)->with('status', 'Only a qualified lead can become an opportunity.');
+            }
+        }
+
+        $accountId = $request->integer('account') ?: $lead?->account_id;
+
+        return Inertia::render('Opportunities/Form', [
+            'opportunity' => null,
+            'lead' => $lead === null ? null : [
+                'id' => $lead->id,
+                'name' => $lead->contact_name,
+                'hospital' => $lead->hospital(),
+                'city' => $lead->city,
+                'pin' => $lead->pin,
+                'hasAccount' => $lead->account_id !== null,
+                'product' => $lead->product_interest,
+                'source' => $labels['source'][$lead->source] ?? $lead->source,
+            ],
+            'defaults' => [
+                'account_id' => $accountId,
+                'contact_name' => $lead?->contact_name,
+                'lines' => $lead === null ? [] : [['product' => $lead->product_interest, 'description' => '', 'quantity' => 1, 'unit_value' => null]],
+                'title' => $lead === null ? '' : ($labels['product'][$lead->product_interest] ?? ''),
+            ],
+            'options' => $this->options($user),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $lead = null;
+        if ($request->filled('lead_id')) {
+            $lead = Lead::query()->visibleTo($user)->findOrFail($request->integer('lead_id'));
+            abort_unless($lead->status === LeadStatus::Qualified, 422, 'Only a qualified lead can become an opportunity.');
+            abort_unless($lead->owner_id === $user->id || LeadFlow::mayAssign($user->role), 403);
+        }
+
+        [$data, $lines] = $this->validated($request, null, $lead === null);
+        $o = $this->opportunities->create($user, $data, $lines, $lead);
+
+        return redirect()->route('opportunities.show', $o)->with('status', $lead ? 'Lead converted. The opportunity is at stage A.' : 'Opportunity created at stage A.');
+    }
+
+    public function show(Request $request, int $opportunity): Response
+    {
+        $user = $request->user();
+        $o = $this->visible($request, $opportunity)->load(['account.cluster.region:id,name', 'doctor:id,name', 'principal:id,name', 'owner:id,name', 'lines', 'history.by:id,name', 'lead:id,contact_name']);
+        $labels = $this->labels();
+        $mayWork = $this->mayWork($user, $o);
+        $facts = $this->opportunities->facts($o);
+
+        return Inertia::render('Opportunities/Show', [
+            'opportunity' => [
+                'id' => $o->id,
+                'title' => $o->title,
+                'account' => ['id' => $o->account->id, 'name' => $o->account->name, 'place' => $o->account->city.' · '.$o->account->cluster->region->name.' · '.$o->account->cluster->name],
+                'contact' => $o->contact(),
+                'doctorId' => $o->doctor_id,
+                'principal' => $o->principal->name,
+                'channel' => $o->channel,
+                'stage' => $o->stage->value,
+                'stageLabel' => $o->stage->label(),
+                'value' => (float) $o->expected_value,
+                'weighted' => $o->weightedValue(),
+                'closeOn' => $o->expected_close_on->format('d M Y'),
+                'source' => $labels['source'][$o->source] ?? $o->source,
+                'lead' => $o->lead ? ['id' => $o->lead->id, 'name' => $o->lead->contact_name] : null,
+                'owner' => $o->owner?->name,
+                'lossReason' => $labels['loss'][$o->loss_reason] ?? null,
+                'competitor' => $labels['competitor'][$o->competitor] ?? $o->competitor,
+                'remarks' => $o->remarks,
+                'lines' => $o->lines->map(fn ($l) => [
+                    'product' => $labels['product'][$l->product] ?? $l->product,
+                    'description' => $l->description,
+                    'quantity' => (float) $l->quantity,
+                    'unitValue' => $l->unit_value === null ? null : (float) $l->unit_value,
+                ]),
+                'history' => $o->history->sortByDesc('id')->values()->map(fn (OpportunityHistory $h) => [
+                    'at' => $h->created_at->format('d M Y, H:i'),
+                    'by' => $h->by?->name ?? 'System',
+                    'text' => $this->describe($h, $labels),
+                    'remarks' => $h->remarks,
+                ]),
+            ],
+            // each possible move with what is still missing for it
+            'moves' => $mayWork ? array_map(fn (Stage $s) => [
+                'stage' => $s->value,
+                'label' => $s->label(),
+                'missing' => $s === Stage::E ? [] : StageGate::missing($s, $facts),
+                'reopen' => ! $o->stage->isOpen(),
+            ], StageGate::choices($o->stage, $user->role)) : [],
+            'options' => [
+                'lossReasons' => Lookup::options(LookupList::LossReason),
+                'competitors' => Lookup::options(LookupList::Competitor),
+            ],
+            'canEdit' => $mayWork && $o->stage->isOpen(),
+        ]);
+    }
+
+    public function edit(Request $request, int $opportunity): Response
+    {
+        $o = $this->visible($request, $opportunity)->load('lines');
+        abort_unless($this->mayWork($request->user(), $o) && $o->stage->isOpen(), 403);
+
+        return Inertia::render('Opportunities/Form', [
+            'opportunity' => ['id' => $o->id, 'stage' => $o->stage->value],
+            'lead' => null,
+            'defaults' => [
+                ...$o->only(['title', 'account_id', 'doctor_id', 'contact_name', 'principal_id', 'channel', 'remarks']),
+                'expected_value' => (float) $o->expected_value,
+                'expected_close_on' => $o->expected_close_on->toDateString(),
+                'lines' => $o->lines->map(fn ($l) => ['product' => $l->product, 'description' => $l->description, 'quantity' => (float) $l->quantity, 'unit_value' => $l->unit_value === null ? null : (float) $l->unit_value]),
+            ],
+            'options' => $this->options($request->user()),
+        ]);
+    }
+
+    public function update(Request $request, int $opportunity): RedirectResponse
+    {
+        $o = $this->visible($request, $opportunity);
+        abort_unless($this->mayWork($request->user(), $o), 403);
+
+        [$data, $lines] = $this->validated($request, $o, false);
+        unset($data['account_id']); // the account does not change once the opportunity exists
+        $this->opportunities->update($request->user(), $o, $data, $lines);
+
+        return redirect()->route('opportunities.show', $o)->with('status', 'Opportunity saved.');
+    }
+
+    public function move(Request $request, int $opportunity): RedirectResponse
+    {
+        $o = $this->visible($request, $opportunity);
+        abort_unless($this->mayWork($request->user(), $o), 403);
+
+        $data = $request->validate([
+            'stage' => ['required', Rule::enum(Stage::class)],
+            'loss_reason' => ['nullable', Lookup::rule(LookupList::LossReason)],
+            'competitor' => ['nullable', Lookup::rule(LookupList::Competitor)],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'reopen_reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $to = Stage::from($data['stage']);
+        $this->opportunities->move($request->user(), $o, $to, $data);
+
+        return back()->with('status', "Opportunity moved to {$to->value} {$to->label()}.");
+    }
+
+    private function mayWork(User $user, Opportunity $o): bool
+    {
+        return $user->role->maySell() && ($o->owner_id === $user->id || LeadFlow::mayAssign($user->role));
+    }
+
+    private function visible(Request $request, int $id): Opportunity
+    {
+        return Opportunity::query()->visibleTo($request->user())->findOrFail($id);
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>}
+     */
+    private function validated(Request $request, ?Opportunity $existing, bool $needsSource): array
+    {
+        $user = $request->user();
+        $accountId = $existing?->account_id ?? $request->integer('account_id');
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'account_id' => [$existing ? 'nullable' : 'required', 'integer', function ($attr, $value, $fail) use ($user, $existing) {
+                if ($existing === null && ! Account::query()->visibleTo($user)->whereKey($value)->exists()) {
+                    $fail('Choose an account you can see.');
+                }
+            }],
+            'doctor_id' => ['nullable', 'integer', function ($attr, $value, $fail) use ($accountId) {
+                if (! Doctor::whereKey($value)->whereHas('accounts', fn ($q) => $q->whereKey($accountId))->exists()) {
+                    $fail('Choose a doctor at this account.');
+                }
+            }],
+            'contact_name' => ['nullable', 'required_without:doctor_id', 'string', 'max:120'],
+            'principal_id' => ['required', 'integer', Rule::exists('principals', 'id')->where('company', $user->company)->where('active', true)],
+            'channel' => ['required', Rule::in(['direct', 'dealer'])],
+            'expected_value' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            'expected_close_on' => ['required', 'date_format:Y-m-d', $existing ? 'nullable' : 'after_or_equal:today'],
+            'source' => [$needsSource ? 'required' : 'nullable', Lookup::rule(LookupList::LeadSource)],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'lines' => ['required', 'array', 'min:1', 'max:100'],
+            'lines.*.product' => ['required', Lookup::rule(LookupList::ProductCategory)],
+            'lines.*.description' => ['required', 'string', 'max:200'],
+            'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'max:100000'],
+            'lines.*.unit_value' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
+        ], [
+            'contact_name.required_without' => 'Choose a doctor at the account, or type the contact\'s name.',
+            'lines.required' => 'Add at least one BOM line.',
+            'lines.min' => 'Add at least one BOM line.',
+            'lines.*.description.required' => 'Describe each line.',
+            'lines.*.quantity.gt' => 'Quantity must be more than 0.',
+        ]);
+
+        $lines = $data['lines'];
+        unset($data['lines']);
+        if (! $needsSource) {
+            unset($data['source']);
+        }
+
+        return [$data, $lines];
+    }
+
+    /**
+     * @param  array<string, array<string, string>>  $labels
+     */
+    private function describe(OpportunityHistory $h, array $labels): string
+    {
+        $d = $h->details ?? [];
+
+        return match ($h->kind) {
+            'created' => 'Opportunity created at A Prospect ('.($labels['source'][$d['source'] ?? ''] ?? '—').')'.(isset($d['lead_id']) ? ', from a lead' : ''),
+            'bom' => 'BOM changed: '.count($d['before'] ?? []).' → '.count($d['after'] ?? []).' lines',
+            default => $h->from_stage.' '.Stage::from($h->from_stage)->label().' → '.$h->to_stage.' '.Stage::from($h->to_stage)->label()
+                .(isset($d['loss_reason']) ? ' · '.($labels['loss'][$d['loss_reason']] ?? $d['loss_reason']) : '')
+                .(isset($d['competitor']) ? ' · '.($labels['competitor'][$d['competitor']] ?? $d['competitor']) : ''),
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function options(User $user): array
+    {
+        $accounts = Account::query()->visibleTo($user)->orderBy('name')->limit(500)->with('doctors:id,name')->get(['id', 'name', 'city']);
+
+        return [
+            'accounts' => $accounts->map(fn (Account $a) => [
+                'id' => $a->id,
+                'label' => "{$a->name} · {$a->city}",
+                'doctors' => $a->doctors->map(fn ($d) => ['id' => $d->id, 'name' => $d->name])->values(),
+            ]),
+            'principals' => Principal::where('company', $user->company)->where('active', true)->orderBy('name')->get(['id', 'name']),
+            'products' => Lookup::options(LookupList::ProductCategory),
+            'sources' => Lookup::options(LookupList::LeadSource),
+        ];
+    }
+
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private function labels(): array
+    {
+        $map = fn (LookupList $l) => array_column(Lookup::options($l), 'label', 'code');
+
+        return [
+            'source' => $map(LookupList::LeadSource),
+            'product' => $map(LookupList::ProductCategory),
+            'loss' => $map(LookupList::LossReason),
+            'competitor' => $map(LookupList::Competitor),
+        ];
+    }
+}

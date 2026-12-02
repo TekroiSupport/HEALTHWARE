@@ -79,6 +79,9 @@ function saveProfile() {
     </div>
 
     <p v-if="status" class="mt-4 rounded-lg bg-chip px-3 py-2 text-sm" role="status">{{ status }}</p>
+    <p v-if="lead.opportunityId" class="mt-4 text-sm">
+        Converted · <Link :href="`/opportunities/${lead.opportunityId}`" class="text-brand underline">open the opportunity</Link>
+    </p>
     <p v-if="page.props.errors?.status" class="mt-4 text-sm text-bad">{{ page.props.errors.status }}</p>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-3">
@@ -138,7 +141,13 @@ function saveProfile() {
                         <button type="button" class="px-3 py-2 text-muted underline" @click="move.reset()">Cancel</button>
                     </div>
                 </form>
-                <p v-if="lead.status === 'QUALIFIED'" class="mt-3 text-sm text-muted">Converting to an opportunity arrives with the Opportunities module.</p>
+                <Link
+                    v-if="lead.status === 'QUALIFIED'"
+                    :href="`/opportunities/new?lead=${lead.id}`"
+                    class="mt-4 inline-block rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink"
+                >
+                    Convert to opportunity
+                </Link>
             </section>
 
             <section class="rounded-xl border border-line bg-card">

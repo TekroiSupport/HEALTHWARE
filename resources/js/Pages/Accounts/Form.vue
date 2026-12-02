@@ -4,12 +4,13 @@ import Field from '../../Components/Field.vue';
 
 const props = defineProps({
     account: { type: Object, default: null },
+    prefill: { type: Object, default: () => ({}) },
     options: { type: Object, required: true },
     canChangeCluster: { type: Boolean, required: true },
     duplicates: { type: Array, default: () => [] },
 });
 
-const a = props.account ?? {};
+const a = props.account ?? props.prefill ?? {};
 const form = useForm({
     name: a.name ?? '',
     classification: a.classification ?? '',
