@@ -3,6 +3,7 @@
 use App\Domain\Identity\Navigation;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
+use App\Http\Controllers\NotYetPostedController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -22,6 +23,10 @@ Route::middleware('auth')->group(function () {
 // The app: password and SMS code both passed
 Route::middleware(['auth', 'two-factor'])->group(function () {
     Route::get('/', fn () => Inertia::render('Home'))->name('home.index');
+
+    // Changes on their way to SAP (docs/SPEC.md section 6)
+    Route::get('/not-yet-posted', [NotYetPostedController::class, 'index'])->name('not-yet-posted.index');
+    Route::post('/not-yet-posted/{item}/repost', [NotYetPostedController::class, 'repost'])->name('not-yet-posted.repost');
 
     // A menu entry whose module is not built yet. Unknown keys are 404.
     Route::get('/coming-soon/{key}', function (string $key) {

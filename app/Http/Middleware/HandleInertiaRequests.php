@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Domain\Identity\Navigation;
 use App\Domain\Identity\Role;
+use App\Domain\Posting\QueueStatus;
+use App\Http\Controllers\NotYetPostedController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Middleware;
@@ -37,6 +39,11 @@ class HandleInertiaRequests extends Middleware
             'company' => $request->user()?->company ?? 'HWPL',
             'nav' => $role === null ? [] : $this->menu($role),
             'menuKey' => $this->menuKey($request),
+            // a link in the top bar while any of the user's changes have not reached SAP
+            'unposted' => fn () => $role === null ? null : NotYetPostedController::visibleTo($request->user())
+                ->where('status', '!=', QueueStatus::Posted->value)
+                ->selectRaw("COUNT(*) AS total, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed")
+                ->first()?->only(['total', 'failed']),
             'flash' => ['status' => $request->session()->get('status')],
         ];
     }
