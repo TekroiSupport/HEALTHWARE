@@ -25,8 +25,8 @@
     { "table": "ORDR", "name": "ENDUSER", "type": "db_Alpha", "size": 15, "description": "End-user BP code" },
     { "table": "RDR1", "name": "APPROVALID", "type": "db_Alpha", "size": 36, "description": "CRM approval id for below-MSP line" },
 
-    { "table": "ODLN", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM record id" },
-    { "table": "ODLN", "name": "DEMOID", "type": "db_Alpha", "size": 36, "description": "CRM demo booking id" },
+    { "table": "OWTR", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM record id (demo dispatch and return transfers)" },
+    { "table": "OWTR", "name": "DemoNo", "type": "db_Alpha", "size": 50, "description": "DemoNo - already in HWPL's SAP; the CRM writes its demo number here" },
 
     { "table": "OINS", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM record id" },
     { "table": "OINS", "name": "INSTREPORT", "type": "db_Alpha", "size": 254, "description": "Installation report reference" }
@@ -45,7 +45,7 @@
     }
   ],
   "transactionNotification": [
-    "Reject a second OQUT, ORDR or ODLN with the same U_CRMUUID",
+    "Reject a second OQUT, ORDR or OWTR with the same U_CRMUUID",
     "Reject ORDR lines with price below OITM.U_MSP when RDR1.U_APPROVALID is empty"
   ]
 }

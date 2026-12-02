@@ -24,8 +24,8 @@ enum DocumentType: string
             self::BusinessPartner => 'BusinessPartners',
             self::Quotation => 'Quotations',
             self::SalesOrder => 'Orders',
-            self::DemoDelivery => 'DeliveryNotes',
-            self::DemoReturn => 'Returns',
+            // demo units move by inventory transfer, as HWPL does in SAP today
+            self::DemoDelivery, self::DemoReturn => 'StockTransfers',
             self::EquipmentCard => 'CustomerEquipmentCards',
         };
     }
@@ -37,8 +37,7 @@ enum DocumentType: string
             self::BusinessPartner => 'OCRD',
             self::Quotation => 'OQUT',
             self::SalesOrder => 'ORDR',
-            self::DemoDelivery => 'ODLN',
-            self::DemoReturn => 'ORDN',
+            self::DemoDelivery, self::DemoReturn => 'OWTR',
             self::EquipmentCard => 'OINS',
         };
     }

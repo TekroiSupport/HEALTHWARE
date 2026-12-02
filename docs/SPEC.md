@@ -160,7 +160,7 @@ Codes are stable and used in code and reports; labels can be renamed by Admin. "
 | Delivery, serials, invoices, credit notes | SAP | ODLN, OSRN, OINV, ORIN | SAP → CRM |
 | Receivables, advances | SAP | OINV, ORCT, ODPI | SAP → CRM |
 | Installed base | SAP | OINS | both ways (installation report) |
-| Demo booking and feedback | CRM | demo DC in ODLN | CRM → SAP on dispatch |
+| Demo booking and feedback | CRM | demo inventory transfers in OWTR (demo warehouse ↔ DEMO-CUS) | CRM → SAP on dispatch and return |
 | Targets, incentives, forecasts | CRM | none | actuals read from SAP |
 | Reporting hierarchy | CRM | OSLP mapping | CRM |
 
@@ -176,7 +176,7 @@ Table `crm_queue`: `id, uuid, user_id, doc_type, operation (create|update), reco
 - **Not yet posted / Failed** screen for owners, Support and Admin. Mandatory for go-live.
 - After a successful post the app re-reads the document by SQL to show DocNum and totals exactly as SAP stored them.
 
-Documents the CRM posts: BP (create lead BP, update Region/Cluster/contacts, convert L → C), Sales Quotation (OQUT), Sales Order (ORDR, from the quotation), demo delivery (ODLN to the demo warehouse/customer) and demo return, equipment card update (OINS) with installation details, and activity attachments where a document must sit in SAP. One payload mapper per document in `app/Sap/Payloads/`, each with a snapshot test.
+Documents the CRM posts: BP (create lead BP, update Region/Cluster/contacts, convert L → C), Sales Quotation (OQUT), Sales Order (ORDR, from the quotation), demo dispatch and demo return (inventory transfers OWTR between the unit's demo warehouse and the customer-place demo warehouse, as HWPL moves demo units today), equipment card update (OINS) with installation details, and activity attachments where a document must sit in SAP. One payload mapper per document in `app/Sap/Payloads/`, each with a snapshot test.
 
 ## 7. Selling flow
 
@@ -349,7 +349,7 @@ Escalation timings are proposals [decision D8]; they live in the approval matrix
 2. Demo Approver approves or rejects, **allocates the Clinical Apps Engineer**, and may change the engineer or the BOM.
 3. On approval, the requester, engineer, Logistics and Warehouse are notified by email and in the app.
 4. **Ultrasound:** PCPNDT documents are mandatory before movement. Regulatory clears with attachments; all stakeholders are notified.
-5. Warehouse dispatches: demo delivery posted in SAP. Return posts the return and releases the unit.
+5. Warehouse dispatches: an inventory transfer to the customer-place demo warehouse is posted in SAP. Return posts the transfer back and releases the unit.
 6. The engineer's report and the **customer feedback form** are mandatory to close.
 
 Reports: demos scheduled and done by team member and model; demo-to-order conversion by product and branch; cost per demo.
@@ -418,7 +418,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | R17 | Assigned leads by event, lead-to-order per event | ITN | CRM |
 | R18 | Cold calls (drill-down) | ITN | CRM |
 | R19 | Win and loss analysis | ITN | CRM |
-| R20 | Demos scheduled and done, feedback, demo-to-order | ITN | CRM; SAP demo DCs |
+| R20 | Demos scheduled and done, feedback, demo-to-order | ITN | CRM; SAP demo transfers |
 | R21 | Events calendar | ITN | CRM |
 | R22 | Activity report: planned vs done, overdue | ITN | CRM |
 | R23 | Total travel expenditure | ITN | CRM visit log or expense system |
@@ -475,10 +475,10 @@ Listed with types and sizes in `sap-setup/manifest.json`. Checked by `php artisa
 | OITM | `U_MSP`, `U_PRINCIPAL`, `U_ISULTRASOUND` |
 | OQUT | `U_CRMUUID`, `U_CRMOPP`, `U_CRMVER`, `U_QCAT`, `U_APPROVALID` (header); `U_MSP`, `U_APPROVALID` (lines) |
 | ORDR | `U_CRMUUID`, `U_CRMOPP`, `U_DEALERPO`, `U_ENDUSERPO`, `U_ENDUSER` |
-| ODLN | `U_CRMUUID`, `U_DEMOID` |
+| OWTR | `U_CRMUUID`; `U_DemoNo` (already in HWPL's SAP) |
 | OINS | `U_INSTREPORT`, `U_CRMUUID` |
 | UDT `@HW_RELITEM` | related items: `U_MAINITEM`, `U_RELITEM`, `U_RELTYPE`, `U_SORT` |
-| `SBO_SP_TransactionNotification` | reject duplicate `U_CRMUUID` on OQUT, ORDR, ODLN; reject ORDR lines below `U_MSP` without `U_APPROVALID` |
+| `SBO_SP_TransactionNotification` | reject duplicate `U_CRMUUID` on OQUT, ORDR, OWTR; reject ORDR lines below `U_MSP` without `U_APPROVALID` |
 
 Also needed: a demo warehouse per region, a read-only SQL login, a Service Layer user with rights to the documents in section 6, and (when available) a read replica for dashboards.
 

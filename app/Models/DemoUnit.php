@@ -74,8 +74,10 @@ class DemoUnit extends Model
         $upcoming = null;
         $overdue = false;
         foreach ($bookings as $b) {
-            if ($b['starts_on'] <= $today && DemoAvailability::blockedUntil($b) >= $today) {
-                $holding = $b;
+            $gone = in_array($b['status'], [DemoFlow::DISPATCHED, DemoFlow::AT_SITE], true) && ($b['returned_on'] ?? null) === null;
+            // a unit that has left is out whatever the dates say: early dispatch, or late return
+            if ($gone || ($b['starts_on'] <= $today && DemoAvailability::blockedUntil($b) >= $today)) {
+                $holding = $gone || ! in_array($holding['status'] ?? null, [DemoFlow::DISPATCHED, DemoFlow::AT_SITE], true) ? $b : $holding;
             } elseif ($b['starts_on'] > $today && ($upcoming === null || $b['starts_on'] < $upcoming['starts_on'])) {
                 $upcoming = $b;
             }

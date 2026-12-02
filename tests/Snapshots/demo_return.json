@@ -1,0 +1,34 @@
+{
+    "CardCode": "C00963",
+    "DocDate": "2026-11-15",
+    "FromWarehouse": "DEMO-CUS",
+    "ToWarehouse": "DEMO-HYD",
+    "Comments": "Demo DM-1021 returned · 1101179964 · condition good",
+    "U_DemoNo": "DM-1021",
+    "StockTransferLines": [
+        {
+            "ItemCode": "HWPL20354",
+            "Quantity": 1.0,
+            "FromWarehouseCode": "DEMO-CUS",
+            "WarehouseCode": "DEMO-HYD",
+            "SerialNumbers": [
+                {
+                    "InternalSerialNumber": "1101179964",
+                    "Quantity": 1.0
+                }
+            ]
+        },
+        {
+            "ItemCode": "HWPL22670",
+            "Quantity": 1.0,
+            "FromWarehouseCode": "DEMO-CUS",
+            "WarehouseCode": "DEMO-HYD"
+        },
+        {
+            "ItemCode": "HWPL22909",
+            "Quantity": 10.0,
+            "FromWarehouseCode": "DEMO-CUS",
+            "WarehouseCode": "DEMO-HYD"
+        }
+    ]
+}

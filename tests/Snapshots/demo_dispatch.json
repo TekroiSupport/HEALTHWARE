@@ -1,0 +1,34 @@
+{
+    "CardCode": "C00320",
+    "DocDate": "2026-11-10",
+    "FromWarehouse": "DEMO-HYD",
+    "ToWarehouse": "DEMO-CUS",
+    "Comments": "Demo DM-1021 · LOGIC 4K CAMERA CONTROLLER 1101179964 · 11 Nov to 13 Nov 2026 · Sunrise, urology OT",
+    "U_DemoNo": "DM-1021",
+    "StockTransferLines": [
+        {
+            "ItemCode": "HWPL20354",
+            "Quantity": 1.0,
+            "FromWarehouseCode": "DEMO-HYD",
+            "WarehouseCode": "DEMO-CUS",
+            "SerialNumbers": [
+                {
+                    "InternalSerialNumber": "1101179964",
+                    "Quantity": 1.0
+                }
+            ]
+        },
+        {
+            "ItemCode": "HWPL22670",
+            "Quantity": 1.0,
+            "FromWarehouseCode": "DEMO-HYD",
+            "WarehouseCode": "DEMO-CUS"
+        },
+        {
+            "ItemCode": "HWPL22909",
+            "Quantity": 10.0,
+            "FromWarehouseCode": "DEMO-HYD",
+            "WarehouseCode": "DEMO-CUS"
+        }
+    ]
+}

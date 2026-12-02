@@ -37,6 +37,8 @@ enum LookupList: string
     case KolLevel = 'kol_level';
     case ConsentSource = 'consent_source';
     case ContactRole = 'contact_role';
+    case PcpndtDocument = 'pcpndt_document';
+    case DemoFeedbackQuestion = 'demo_feedback_question';
 
     public const OTHER = 'OTHER';
 
@@ -136,6 +138,14 @@ enum LookupList: string
             ],
             self::Competitor => [ // the competitors the accepted prototype's library names; Admin adds the rest
                 'KARL_STORZ' => 'Karl Storz', 'OLYMPUS' => 'Olympus', self::OTHER => 'Other',
+            ],
+            self::PcpndtDocument => [ // documents needed before an ultrasound unit moves (section 11.2, step 4)
+                'REGISTRATION' => 'PCPNDT registration certificate', 'FORM_F' => 'Form F undertaking',
+                'FORM_A' => 'Site declaration (Form A)', 'SONOLOGIST' => 'Radiologist / sonologist registration',
+            ],
+            self::DemoFeedbackQuestion => [ // rated 1 to 5; from the accepted prototype until Clinical Apps decide (decision D11)
+                'IMAGE_QUALITY' => 'Image quality', 'EASE_OF_USE' => 'Ease of use', 'GUIDANCE' => 'Needle guidance / handling',
+                'WORKFLOW' => 'Workflow fit in OT', 'TEAM_INTEREST' => 'Clinical team interest', 'PURCHASE_LIKELIHOOD' => 'Likelihood to purchase',
             ],
             self::CallOutcome => [ // proposed; HWPL to confirm (decision D21)
                 'INTERESTED' => 'Interested', 'NEEDS_INFO' => 'Wants more information', 'DEMO_REQUESTED' => 'Asked for a demo',

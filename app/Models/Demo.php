@@ -27,6 +27,11 @@ class Demo extends Model
             'approved_at' => 'datetime',
             'waiting_since' => 'datetime',
             'escalated_at' => 'datetime',
+            'dispatched_at' => 'datetime',
+            'at_site_at' => 'datetime',
+            'feedback_at' => 'datetime',
+            'closed_at' => 'datetime',
+            'feedback_score' => 'decimal:1',
         ];
     }
 
@@ -133,6 +138,14 @@ class Demo extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(DemoLine::class);
+    }
+
+    /**
+     * @return HasMany<DemoFeedbackAnswer, $this>
+     */
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(DemoFeedbackAnswer::class);
     }
 
     /**

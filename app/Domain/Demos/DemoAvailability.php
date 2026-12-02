@@ -104,6 +104,29 @@ final class DemoAvailability
     }
 
     /**
+     * What stops the unit leaving the warehouse for this booking: it is still out on
+     * another demo and not back [decision D7], or it needs service.
+     *
+     * @param  list<array{id: int, status: string, ends_on: string, returned_on?: string|null, no?: string, location?: string}>  $others  other bookings of the unit
+     * @return list<string>
+     */
+    public static function dispatchProblems(string $serial, string $condition, array $others): array
+    {
+        $out = [];
+        foreach ($others as $b) {
+            if (in_array($b['status'], [DemoFlow::DISPATCHED, DemoFlow::AT_SITE], true) && ($b['returned_on'] ?? null) === null) {
+                $out[] = "{$serial} is still out on ".($b['no'] ?? 'another demo').(($b['location'] ?? '') !== '' ? " at {$b['location']}" : '')
+                    .' (due back '.self::show($b['ends_on']).'). It can leave once it is back in the warehouse.';
+            }
+        }
+        if ($condition !== 'GOOD') {
+            $out[] = "{$serial} needs service before it can go out.";
+        }
+
+        return $out;
+    }
+
+    /**
      * The first start date from which the unit is free for a booking of $days days.
      *
      * @param  list<array{id: int, starts_on: string, ends_on: string, returned_on?: string|null}>  $bookings

@@ -116,6 +116,7 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
     Route::get('/demos', [DemoController::class, 'index'])->name('demos.index');
     Route::get('/clinical/demos', [DemoController::class, 'index'])->name('clinical-demos.index');
     Route::get('/demos/{demo}', [DemoController::class, 'show'])->whereNumber('demo')->name('demos.show');
+    Route::get('/pcpndt-documents/{document}', [DemoController::class, 'pcpndtDocument'])->whereNumber('document')->name('demos.pcpndt.document');
     Route::middleware('sales.write')->group(function () {
         Route::get('/opportunities/{opportunity}/demos/new', [DemoController::class, 'create'])->whereNumber('opportunity')->name('demos.create');
         Route::post('/opportunities/{opportunity}/demos', [DemoController::class, 'store'])->whereNumber('opportunity')->name('demos.store');
@@ -124,6 +125,13 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::post('/demos/{demo}/cancel', [DemoController::class, 'cancel'])->whereNumber('demo')->name('demos.cancel');
         Route::post('/demos/{demo}/extend', [DemoController::class, 'extend'])->whereNumber('demo')->name('demos.extend');
         Route::post('/demos/{demo}/extension', [DemoController::class, 'decideExtension'])->whereNumber('demo')->name('demos.extension');
+        Route::post('/demos/{demo}/pcpndt/documents', [DemoController::class, 'uploadPcpndt'])->whereNumber('demo')->name('demos.pcpndt.upload');
+        Route::post('/demos/{demo}/pcpndt/clear', [DemoController::class, 'clearPcpndt'])->whereNumber('demo')->name('demos.pcpndt.clear');
+        Route::post('/demos/{demo}/dispatch', [DemoController::class, 'dispatch'])->whereNumber('demo')->name('demos.dispatch');
+        Route::post('/demos/{demo}/arrive', [DemoController::class, 'arrive'])->whereNumber('demo')->name('demos.arrive');
+        Route::post('/demos/{demo}/return', [DemoController::class, 'receive'])->whereNumber('demo')->name('demos.return');
+        Route::post('/demos/{demo}/feedback', [DemoController::class, 'feedback'])->whereNumber('demo')->name('demos.feedback');
+        Route::post('/demos/{demo}/close', [DemoController::class, 'close'])->whereNumber('demo')->name('demos.close');
     });
 
     Route::get('/not-yet-posted', [NotYetPostedController::class, 'index'])->name('not-yet-posted.index');

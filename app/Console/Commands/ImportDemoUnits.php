@@ -13,6 +13,7 @@ use Illuminate\Console\Command;
  * Admin screens arrive. One row per serial number. Columns:
  * serial, item_code, model, principal, ultrasound, region, warehouse, location, condition, active, cost_per_demo.
  *
+ * Location is the warehouse the unit belongs in; a unit out on demo keeps its current location.
  * An empty ultrasound column takes the item's flag. An empty condition is GOOD; an
  * empty active is yes. Checks the whole file first; saves nothing if any row is wrong.
  */
@@ -111,6 +112,12 @@ class ImportDemoUnits extends Command
 
         $company = (string) $this->option('company');
         foreach ($rows as $row) {
+            // the file gives the warehouse a unit belongs in; a unit out on demo stays where it is
+            $row['home_location'] = $row['location'];
+            $existing = DemoUnit::where('company', $company)->where('serial', $row['serial'])->first();
+            if ($existing !== null && $existing->state()['code'] === 'OUT') {
+                unset($row['location']);
+            }
             DemoUnit::updateOrCreate(['company' => $company, 'serial' => $row['serial']], $row);
         }
         $this->info('Saved '.count($rows).' demo units.');

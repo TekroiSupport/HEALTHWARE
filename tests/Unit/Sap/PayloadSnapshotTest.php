@@ -5,10 +5,15 @@ namespace Tests\Unit\Sap;
 use App\Domain\Quotations\QuoteCategory;
 use App\Models\Account;
 use App\Models\Cluster;
+use App\Models\Demo;
+use App\Models\DemoLine;
+use App\Models\DemoUnit;
 use App\Models\Opportunity;
 use App\Models\QuoteLine;
 use App\Models\QuoteVersion;
 use App\Models\Region;
+use App\Sap\Payloads\DemoDispatchPayload;
+use App\Sap\Payloads\DemoReturnPayload;
 use App\Sap\Payloads\LeadBusinessPartnerPayload;
 use App\Sap\Payloads\SalesQuotationPayload;
 use Illuminate\Support\Carbon;
@@ -86,5 +91,46 @@ class PayloadSnapshotTest extends TestCase
         $this->assertSame('{{parent.CardCode}}', $payload['CardCode']);
         $this->assertArrayNotHasKey('U_APPROVALID', $payload);
         $this->assertArrayNotHasKey('U_APPROVALID', $payload['DocumentLines'][1], 'no approval id when there was no approval');
+    }
+
+    private function demo(): Demo
+    {
+        // a real Richard Wolf demo unit and accessories of HWPL's demo stock
+        $unit = (new DemoUnit)->forceFill(['serial' => '1101179964', 'item_code' => 'HWPL20354', 'model' => 'LOGIC 4K CAMERA CONTROLLER', 'warehouse_code' => 'DEMO-HYD']);
+        $d = (new Demo)->forceFill([
+            'id' => 21, 'demo_no' => 'DM-1021', 'site' => 'Sunrise, urology OT',
+            'starts_on' => Carbon::parse('2026-11-11'), 'ends_on' => Carbon::parse('2026-11-13'),
+            'dispatched_at' => Carbon::parse('2026-11-10 09:30:00'), 'returned_on' => Carbon::parse('2026-11-15'), 'return_condition' => 'GOOD',
+        ]);
+        $d->setRelation('unit', $unit);
+        $d->setRelation('lines', collect([
+            (new DemoLine)->forceFill(['item_code' => 'HWPL20354', 'quantity' => 1]),
+            (new DemoLine)->forceFill(['item_code' => 'HWPL22670', 'quantity' => 1]),
+            (new DemoLine)->forceFill(['item_code' => 'HWPL22909', 'quantity' => 10]),
+        ]));
+
+        return $d;
+    }
+
+    public function test_demo_dispatch(): void
+    {
+        $this->assertSnapshot('demo_dispatch', DemoDispatchPayload::from($this->demo(), 'C00320', 'DEMO-CUS'));
+    }
+
+    public function test_demo_dispatch_adds_the_unit_line_when_the_bom_does_not_list_it(): void
+    {
+        $d = $this->demo();
+        $d->setRelation('lines', collect([(new DemoLine)->forceFill(['item_code' => 'HWPL22909', 'quantity' => 10])]));
+        $payload = DemoDispatchPayload::from($d, null, 'DEMO-CUS');
+
+        $this->assertSame(['HWPL20354', 'HWPL22909'], array_column($payload['StockTransferLines'], 'ItemCode'));
+        $this->assertSame('1101179964', $payload['StockTransferLines'][0]['SerialNumbers'][0]['InternalSerialNumber']);
+        $this->assertArrayNotHasKey('SerialNumbers', $payload['StockTransferLines'][1]);
+        $this->assertSame('{{parent.CardCode}}', $payload['CardCode']);
+    }
+
+    public function test_demo_return(): void
+    {
+        $this->assertSnapshot('demo_return', DemoReturnPayload::from($this->demo(), 'C00963', 'DEMO-CUS'));
     }
 }
