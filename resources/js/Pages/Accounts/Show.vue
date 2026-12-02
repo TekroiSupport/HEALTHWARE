@@ -1,11 +1,15 @@
 <script setup>
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import ConsentBadges from '../../Components/ConsentBadges.vue';
 import Field from '../../Components/Field.vue';
 
 const props = defineProps({
     account: { type: Object, required: true },
+    doctors: { type: Array, required: true },
     specialties: { type: Array, required: true },
+    kolLevels: { type: Array, required: true },
+    existingDoctor: { type: Object, default: null },
     canEdit: { type: Boolean, required: true },
 });
 
@@ -21,14 +25,39 @@ const tabs = [
     ['service', 'Service'],
 ];
 const comesWith = {
-    doctors: 'the Doctors module',
     installed: 'the installed-base module (equipment cards from SAP)',
     opportunities: 'the Opportunities module',
     activity: 'the Activities module',
     financials: 'the SAP connection (orders, invoices, receivables and ageing, read-only)',
     service: 'the service integration',
 };
-const tab = ref('overview');
+const tab = ref(props.existingDoctor || page.props.errors?.doctor ? 'doctors' : 'overview');
+
+const addingDoctor = ref(false);
+const doc = useForm({ name: '', specialty: '', focus: '', kol_level: '', mobile: '', email: '', designation: '' });
+function addDoctor() {
+    doc.transform((d) => ({ ...d, kol_level: d.kol_level || null })).post(`/accounts/${props.account.id}/doctors`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            if (!page.props.existingDoctor) {
+                doc.reset();
+                addingDoctor.value = false;
+            }
+        },
+    });
+}
+function linkExisting() {
+    router.post(
+        `/accounts/${props.account.id}/doctors/link`,
+        { mobile: props.existingDoctor.mobile, designation: doc.designation || null },
+        { preserveScroll: true, onSuccess: () => { doc.reset(); addingDoctor.value = false; } },
+    );
+}
+function unlinkDoctor(d) {
+    if (confirm(`Remove ${d.name} from ${props.account.name}? The doctor stays at their other hospitals.`)) {
+        router.delete(`/accounts/${props.account.id}/doctors/${d.id}`, { preserveScroll: true });
+    }
+}
 
 const editing = ref(null); // department id, 'new', or null
 const input = 'w-full rounded-lg border border-line bg-card px-3 py-2';
@@ -104,7 +133,67 @@ const facts = computed(() => [
         </button>
     </nav>
 
-    <div v-if="tab !== 'overview'" class="mt-6 rounded-xl border border-line bg-card p-6 text-muted">
+    <section v-if="tab === 'doctors'" class="mt-6 rounded-xl border border-line bg-card">
+        <div class="flex items-center justify-between border-b border-line px-4 py-3">
+            <h2 class="font-semibold">Doctors at {{ account.name }}</h2>
+            <button v-if="canEdit && !addingDoctor" type="button" class="text-sm font-medium text-brand underline" @click="addingDoctor = true">+ Add doctor</button>
+        </div>
+        <p v-if="page.props.errors?.doctor" class="mx-4 mt-3 text-sm text-bad">{{ page.props.errors.doctor }}</p>
+
+        <div v-if="existingDoctor" class="m-4 rounded-xl border border-bad p-4" role="alert">
+            <p class="font-semibold">{{ existingDoctor.name }} already has this mobile number</p>
+            <p class="text-sm text-muted">{{ existingDoctor.specialty }} · primary hospital {{ existingDoctor.hospital ?? '—' }}</p>
+            <p class="mt-2 text-sm">One doctor can work at many hospitals. Link this doctor to {{ account.name }} instead of adding a copy.</p>
+            <button type="button" class="mt-3 rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink" @click="linkExisting">Link {{ existingDoctor.name }}</button>
+        </div>
+
+        <form v-if="addingDoctor" class="grid gap-3 border-b border-line p-4 sm:grid-cols-2" novalidate @submit.prevent="addDoctor">
+            <Field id="doc-name" label="Name" :error="doc.errors.name" required>
+                <input id="doc-name" v-model="doc.name" :class="input" maxlength="120" placeholder="Dr. " />
+            </Field>
+            <Field id="doc-specialty" label="Specialty" :error="doc.errors.specialty" required>
+                <select id="doc-specialty" v-model="doc.specialty" :class="input">
+                    <option value="" disabled>Choose</option>
+                    <option v-for="s in specialties" :key="s.code" :value="s.code">{{ s.label }}</option>
+                </select>
+            </Field>
+            <Field id="doc-mobile" label="Mobile" :error="doc.errors.mobile" hint="Used to find the doctor at other hospitals.">
+                <input id="doc-mobile" v-model="doc.mobile" :class="input" type="tel" maxlength="16" />
+            </Field>
+            <Field id="doc-email" label="Email" :error="doc.errors.email">
+                <input id="doc-email" v-model="doc.email" :class="input" type="email" maxlength="120" />
+            </Field>
+            <Field id="doc-designation" label="Role here" :error="doc.errors.designation" hint="For example: HOD Urology, visiting consultant">
+                <input id="doc-designation" v-model="doc.designation" :class="input" maxlength="80" />
+            </Field>
+            <Field id="doc-kol" label="KOL" :error="doc.errors.kol_level">
+                <select id="doc-kol" v-model="doc.kol_level" :class="input">
+                    <option value="">Not a KOL</option>
+                    <option v-for="o in kolLevels" :key="o.code" :value="o.code">{{ o.label }}</option>
+                </select>
+            </Field>
+            <p class="text-sm text-muted sm:col-span-2">Record WhatsApp and email consent on the doctor's page after adding.</p>
+            <div class="flex gap-3 sm:col-span-2">
+                <button type="submit" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink disabled:opacity-60" :disabled="doc.processing">Add doctor</button>
+                <button type="button" class="px-3 py-2 text-muted underline" @click="addingDoctor = false">Cancel</button>
+            </div>
+        </form>
+
+        <p v-if="doctors.length === 0 && !addingDoctor" class="p-4 text-muted">No doctors yet.</p>
+        <ul v-else class="divide-y divide-line">
+            <li v-for="d in doctors" :key="d.id" class="flex flex-wrap items-start justify-between gap-2 p-4">
+                <div>
+                    <Link :href="`/doctors/${d.id}`" class="font-medium hover:text-brand">{{ d.name }}</Link>
+                    <span v-if="d.kol" class="ml-2 rounded-full bg-chip px-2 py-0.5 text-xs">KOL</span>
+                    <p class="text-sm text-muted">{{ d.specialty }}<template v-if="d.designation"> · {{ d.designation }}</template><template v-if="!d.primary"> · primary hospital elsewhere</template></p>
+                    <div class="mt-1"><ConsentBadges :whatsapp="d.whatsapp" :email="d.email" /></div>
+                </div>
+                <button v-if="canEdit" type="button" class="text-sm text-muted underline" @click="unlinkDoctor(d)">Remove from account</button>
+            </li>
+        </ul>
+    </section>
+
+    <div v-else-if="tab !== 'overview'" class="mt-6 rounded-xl border border-line bg-card p-6 text-muted">
         This section arrives with {{ comesWith[tab] }}.
     </div>
 

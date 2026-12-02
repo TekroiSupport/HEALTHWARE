@@ -120,7 +120,7 @@ class AccountController extends Controller
 
     public function show(Request $request, int $account): Response
     {
-        $a = $this->visible($request, $account)->load(['cluster.region:id,name', 'owner:id,name', 'departments']);
+        $a = $this->visible($request, $account)->load(['cluster.region:id,name', 'owner:id,name', 'departments', 'doctors.consents']);
         $labels = $this->labels();
 
         return Inertia::render('Accounts/Show', [
@@ -155,7 +155,23 @@ class AccountController extends Controller
                     'equipment' => $d->equipment,
                 ]),
             ],
+            'doctors' => $a->doctors->sortBy('name')->values()->map(function ($d) use ($labels) {
+                $consent = $d->consentNow();
+
+                return [
+                    'id' => $d->id,
+                    'name' => $d->name,
+                    'specialty' => $labels['specialty'][$d->specialty] ?? $d->specialty,
+                    'designation' => $d->pivot->designation,
+                    'primary' => (bool) $d->pivot->is_primary,
+                    'kol' => $d->kol_level !== null,
+                    'whatsapp' => $consent['whatsapp']['granted'],
+                    'email' => $consent['email']['granted'],
+                ];
+            }),
             'specialties' => Lookup::options(LookupList::Specialty),
+            'kolLevels' => Lookup::options(LookupList::KolLevel),
+            'existingDoctor' => $request->session()->get('existingDoctor'),
             'canEdit' => $request->user()->role->maySell(),
         ]);
     }

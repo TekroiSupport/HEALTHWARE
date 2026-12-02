@@ -4,6 +4,7 @@ use App\Domain\Identity\Navigation;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
+use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\NotYetPostedController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -36,6 +37,18 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::post('/accounts/{account}/departments', [AccountController::class, 'storeDepartment'])->whereNumber('account')->name('accounts.departments.store');
         Route::put('/accounts/{account}/departments/{department}', [AccountController::class, 'updateDepartment'])->whereNumber(['account', 'department'])->name('accounts.departments.update');
         Route::delete('/accounts/{account}/departments/{department}', [AccountController::class, 'destroyDepartment'])->whereNumber(['account', 'department'])->name('accounts.departments.destroy');
+    });
+
+    // Doctors (docs/SPEC.md sections 8.1 and 23.3)
+    Route::get('/doctors', [DoctorController::class, 'index'])->name('doctors.index');
+    Route::get('/doctors/{doctor}', [DoctorController::class, 'show'])->whereNumber('doctor')->name('doctors.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/accounts/{account}/doctors', [DoctorController::class, 'store'])->whereNumber('account')->name('accounts.doctors.store');
+        Route::post('/accounts/{account}/doctors/link', [DoctorController::class, 'link'])->whereNumber('account')->name('accounts.doctors.link');
+        Route::delete('/accounts/{account}/doctors/{doctor}', [DoctorController::class, 'unlink'])->whereNumber(['account', 'doctor'])->name('accounts.doctors.unlink');
+        Route::put('/doctors/{doctor}', [DoctorController::class, 'update'])->whereNumber('doctor')->name('doctors.update');
+        Route::post('/doctors/{doctor}/primary/{account}', [DoctorController::class, 'makePrimary'])->whereNumber(['doctor', 'account'])->name('doctors.primary');
+        Route::post('/doctors/{doctor}/consents', [DoctorController::class, 'recordConsent'])->whereNumber('doctor')->name('doctors.consents.store');
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)
