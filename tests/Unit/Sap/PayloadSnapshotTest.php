@@ -36,8 +36,8 @@ class PayloadSnapshotTest extends TestCase
         $account = new Account;
         $account->forceFill([
             'name' => 'Sunrise Multispeciality Hospital', 'address' => 'Road No. 1', 'area' => 'Banjara Hills',
-            'city' => 'Hyderabad', 'pin' => '500034', 'phone' => '040 2345 6789', 'email' => 'purchase@sunrise.example',
-            'website' => null, 'sap_card_code' => $sapCode,
+            'city' => 'Hyderabad', 'state' => 'TS', 'pin' => '500034', 'phone' => '040 2345 6789', 'email' => 'purchase@sunrise.example',
+            'website' => null, 'sap_card_code' => $sapCode, 'classification' => 'CORPORATE', 'gstin' => '36AABCS1234F1Z5',
         ]);
         $account->setRelation('cluster', $cluster);
 
@@ -76,21 +76,57 @@ class PayloadSnapshotTest extends TestCase
 
     public function test_lead_business_partner(): void
     {
-        $this->assertSnapshot('lead_business_partner', LeadBusinessPartnerPayload::from($this->account()));
+        $this->assertSnapshot('lead_business_partner', LeadBusinessPartnerPayload::from($this->account(), 3001, ['CORPORATE' => 103]));
+    }
+
+    public function test_lead_business_partner_without_gstin_is_unregistered(): void
+    {
+        $a = $this->account();
+        $a->forceFill(['gstin' => null, 'state' => 'KT']);
+        $payload = LeadBusinessPartnerPayload::from($a, 3001, []);
+
+        $this->assertSame(['UN_REGSTD_PARTY', 'KT'], [$payload['BPAddresses'][0]['GSTIN'], $payload['BPAddresses'][1]['State']]);
+        $this->assertArrayNotHasKey('GroupCode', $payload, 'no group for an unmapped classification: SAP takes its default');
+    }
+
+    public function test_lead_business_partner_problems(): void
+    {
+        $a = $this->account();
+        $this->assertSame([], LeadBusinessPartnerPayload::problems($a, 3001));
+        $this->assertSame(['SAP has no numbering series for new customers yet, so this customer cannot be created in SAP. Ask the CRM Admin.'], LeadBusinessPartnerPayload::problems($a, null));
+        $a->forceFill(['state' => 'KT']);
+        $this->assertSame(['The GSTIN of Sunrise Multispeciality Hospital is not from Karnataka. Correct the state or the GSTIN.'], LeadBusinessPartnerPayload::problems($a, 3001));
+        $a->forceFill(['state' => null]);
+        $this->assertSame(['Set the state on Sunrise Multispeciality Hospital: SAP needs it for GST.'], LeadBusinessPartnerPayload::problems($a, 3001));
     }
 
     public function test_sales_quotation_for_an_account_with_a_sap_code(): void
     {
-        $this->assertSnapshot('sales_quotation', SalesQuotationPayload::from($this->version(), 'C20034', 913));
+        $this->assertSnapshot('sales_quotation', SalesQuotationPayload::from($this->version(), 'C20034', 913, $this->context('TS')));
     }
 
     public function test_sales_quotation_waiting_for_its_business_partner(): void
     {
-        $payload = SalesQuotationPayload::from($this->version(), null, null);
+        $payload = SalesQuotationPayload::from($this->version(), null, null, $this->context('MH'));
 
         $this->assertSame('{{parent.CardCode}}', $payload['CardCode']);
         $this->assertArrayNotHasKey('U_APPROVALID', $payload);
         $this->assertArrayNotHasKey('U_APPROVALID', $payload['DocumentLines'][1], 'no approval id when there was no approval');
+        $this->assertSame(['IGST5', 'IGST18', 'IGST18'], array_column($payload['DocumentLines'], 'TaxCode'), 'outside Telangana: IGST');
+    }
+
+    public function test_items_without_a_gst_rate_stop_the_quotation(): void
+    {
+        $this->assertSame(['RW-SVC'], SalesQuotationPayload::itemsWithoutRate($this->version(), ['RW-4K' => 5, 'RW-LS' => 18]));
+        $this->assertSame([], SalesQuotationPayload::itemsWithoutRate($this->version(), $this->context('TS')['rates']));
+    }
+
+    /**
+     * @return array{state: string, companyState: string, rates: array<string, int>, warehouse: string, salesPerson: int}
+     */
+    private function context(string $state): array
+    {
+        return ['state' => $state, 'companyState' => 'TS', 'rates' => ['RW-4K' => 5, 'RW-LS' => 18, 'RW-SVC' => 18], 'warehouse' => 'STK-WH', 'salesPerson' => 173];
     }
 
     private function demo(): Demo

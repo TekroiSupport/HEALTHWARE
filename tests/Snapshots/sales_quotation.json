@@ -3,6 +3,7 @@
     "DocDate": "2026-11-05",
     "DocDueDate": "2026-12-05",
     "NumAtCard": "QT-1042 v2",
+    "SalesPersonCode": 173,
     "Comments": "Discounted Quote 1 · ENDOCAM Logic 4K tower · Includes installation",
     "U_CRMOPP": "42",
     "U_CRMVER": 2,
@@ -14,6 +15,8 @@
             "Quantity": 1.0,
             "UnitPrice": 100000.0,
             "DiscountPercent": 12.0,
+            "TaxCode": "CSGST5",
+            "WarehouseCode": "STK-WH",
             "U_MSP": 82000.0
         },
         {
@@ -21,6 +24,8 @@
             "Quantity": 2.0,
             "UnitPrice": 60000.0,
             "DiscountPercent": 22.0,
+            "TaxCode": "CSGST18",
+            "WarehouseCode": "STK-WH",
             "U_MSP": 48000.0,
             "U_APPROVALID": "913"
         },
@@ -28,7 +33,9 @@
             "ItemCode": "RW-SVC",
             "Quantity": 1.0,
             "UnitPrice": 15000.0,
-            "DiscountPercent": 0.0
+            "DiscountPercent": 0.0,
+            "TaxCode": "CSGST18",
+            "WarehouseCode": "STK-WH"
         }
     ]
 }

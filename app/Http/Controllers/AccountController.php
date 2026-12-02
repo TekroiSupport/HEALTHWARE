@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Accounts\DuplicateCheck;
+use App\Domain\Accounts\IndianState;
 use App\Domain\Identity\Role;
 use App\Domain\Lookups\LookupList;
 use App\Domain\Territory\ClusterResolver;
@@ -17,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -145,7 +147,7 @@ class AccountController extends Controller
                 'address' => $a->address,
                 'area' => $a->area,
                 'city' => $a->city,
-                'state' => $a->state,
+                'state' => IndianState::name($a->state),
                 'pin' => $a->pin,
                 'region' => $a->cluster->region->name,
                 'cluster' => $a->cluster->name,
@@ -281,7 +283,7 @@ class AccountController extends Controller
             'address' => ['required', 'string', 'max:250'],
             'area' => ['nullable', 'string', 'max:80'],
             'city' => ['required', 'string', 'max:80'],
-            'state' => ['nullable', 'string', 'max:50'],
+            'state' => ['nullable', Rule::in(array_keys(IndianState::ALL))],
             'pin' => ['nullable', 'string', function ($attr, $value, $fail) {
                 if (ClusterResolver::normalisePin($value) === null) {
                     $fail('A PIN code is six digits, not starting with 0.');
@@ -295,9 +297,12 @@ class AccountController extends Controller
             'phone' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:120'],
             'website' => ['nullable', 'string', 'max:150'],
-            'gstin' => ['nullable', 'string', function ($attr, $value, $fail) {
-                if (DuplicateCheck::gstin($value) === null) {
+            'gstin' => ['nullable', 'string', function ($attr, $value, $fail) use ($request) {
+                $gstin = DuplicateCheck::gstin($value);
+                if ($gstin === null) {
                     $fail('A GSTIN has 15 characters, starting with the two-digit state code.');
+                } elseif (IndianState::exists($request->input('state')) && ! IndianState::gstinMatches($gstin, $request->input('state'))) {
+                    $fail('This GSTIN is not from '.IndianState::name($request->input('state')).'. Check the state or the GSTIN.');
                 }
             }],
             'beds' => ['nullable', 'integer', 'min:0', 'max:20000'],
@@ -305,10 +310,13 @@ class AccountController extends Controller
             'remarks' => ['nullable', 'string', 'max:2000'],
         ], [
             'cluster_id.required' => 'The PIN code is not in the territory list yet: choose the cluster.',
+            'state.in' => 'Choose the state from the list.',
         ]);
 
         $data['pin'] = ClusterResolver::normalisePin($data['pin'] ?? null);
         $data['gstin'] = DuplicateCheck::gstin($data['gstin'] ?? null);
+        // a GSTIN says which state the customer is registered in
+        $data['state'] = ($data['state'] ?? null) ?: IndianState::fromGstin($data['gstin']);
         $data['cluster_id'] = (int) $data['cluster_id'];
 
         return $data;
@@ -357,6 +365,7 @@ class AccountController extends Controller
         return [
             'classifications' => Lookup::options(LookupList::AccountClassification),
             'tags' => Lookup::options(LookupList::AccountTag),
+            'states' => IndianState::options(),
             'clusters' => Cluster::with('region:id,name')
                 ->whereHas('region', fn ($q) => $q->where('company', $user->company))
                 ->where('active', true)

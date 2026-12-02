@@ -59,6 +59,7 @@ class DemoMovementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['crm.sap_lead_series' => 3001]);
         Queue::fake(); // the posting worker is tested on its own; here we check what gets queued
         Storage::fake('local');
         // the settings, as config/crm.php defaults them, whatever the environment says
@@ -89,7 +90,7 @@ class DemoMovementTest extends TestCase
         $this->wh = User::factory()->role(Role::Warehouse)->create();
         $this->reg = User::factory()->role(Role::Regulatory)->create();
 
-        $this->account = Account::forceCreate(['company' => 'HWPL', 'name' => 'Sunrise', 'classification' => 'CORPORATE', 'address' => 'x', 'city' => 'Hyderabad', 'cluster_id' => $hyd->id]);
+        $this->account = Account::forceCreate(['company' => 'HWPL', 'name' => 'Sunrise', 'classification' => 'CORPORATE', 'state' => 'TS', 'address' => 'x', 'city' => 'Hyderabad', 'cluster_id' => $hyd->id]);
         $this->opp = app(Opportunities::class)->create($this->exec, [
             'title' => 'bk5000 for urology', 'account_id' => $this->account->id, 'contact_name' => 'Dr. Kavitha Reddy',
             'principal_id' => Principal::where('code', 'BK')->value('id'), 'channel' => 'direct',

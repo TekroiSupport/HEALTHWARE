@@ -13,6 +13,7 @@ use App\Models\Principal;
 use App\Models\QueueItem;
 use App\Models\QuoteVersion;
 use App\Models\Region;
+use App\Models\SapItem;
 use App\Models\User;
 use App\Notifications\Escalation;
 use App\Notifications\QuoteDecided;
@@ -51,6 +52,7 @@ class QuoteApprovalsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['crm.sap_lead_series' => 3001]);
         Queue::fake(); // the posting worker is tested on its own; here we check what gets queued
         Lookup::seedDefaults();
         Principal::seedDefaults();
@@ -66,7 +68,7 @@ class QuoteApprovalsTest extends TestCase
         $this->exec = User::factory()->role(Role::Exec)->create(['manager_id' => $this->rm->id, 'name' => 'Anand Rao']);
         $this->exec->clusters()->attach($hyd);
 
-        $this->account = Account::forceCreate(['company' => 'HWPL', 'name' => 'Sunrise', 'classification' => 'CORPORATE', 'address' => 'Road 1', 'city' => 'Hyderabad', 'pin' => '500034', 'cluster_id' => $hyd->id]);
+        $this->account = Account::forceCreate(['company' => 'HWPL', 'name' => 'Sunrise', 'classification' => 'CORPORATE', 'state' => 'TS', 'address' => 'Road 1', 'city' => 'Hyderabad', 'pin' => '500034', 'cluster_id' => $hyd->id]);
         $this->opp = app(Opportunities::class)->create($this->exec, [
             'title' => 'Logic 4K tower', 'account_id' => $this->account->id, 'contact_name' => 'Dr. X',
             'principal_id' => Principal::where('code', 'RW')->value('id'), 'channel' => 'direct',
@@ -339,5 +341,43 @@ class QuoteApprovalsTest extends TestCase
         // the RM decides: the wait at the next step starts again
         $this->decide($this->rm, $v, 'approve')->assertSessionHasNoErrors();
         $this->assertNull($v->refresh()->escalated_at);
+    }
+
+    public function test_issue_checks_what_sap_needs_first(): void
+    {
+        $v = $this->submitted([['item_code' => 'RW-4K', 'quantity' => 1, 'discount_percent' => 0]], 'BQ');
+
+        $this->account->forceFill(['state' => null])->save();
+        $this->as($this->exec)->post("/quotations/{$v->id}/issue")->assertSessionHasErrors(['issue' => 'Set the state on Sunrise: SAP needs it for GST.']);
+
+        $this->account->forceFill(['state' => 'TS'])->save();
+        SapItem::whereKey('RW-4K')->update(['gst_rate' => null]);
+        $this->as($this->exec)->post("/quotations/{$v->id}/issue")->assertSessionHasErrors(['issue' => 'Sales Support must set the GST rate of RW-4K.']);
+
+        SapItem::whereKey('RW-4K')->update(['gst_rate' => 5]);
+        config(['crm.sap_lead_series' => null]);
+        $this->as($this->exec)->post("/quotations/{$v->id}/issue")
+            ->assertSessionHasErrors(['issue' => 'SAP has no numbering series for new customers yet, so this customer cannot be created in SAP. Ask the CRM Admin.']);
+        $this->assertSame('APPROVED', $v->refresh()->status, 'nothing changed');
+        $this->assertSame(0, QueueItem::count());
+
+        // a customer already in SAP needs no series
+        $this->account->forceFill(['sap_card_code' => 'C20034'])->save();
+        $this->as($this->exec)->post("/quotations/{$v->id}/issue")->assertSessionHasNoErrors();
+    }
+
+    public function test_the_quotation_carries_tax_code_warehouse_and_sales_employee(): void
+    {
+        $this->exec->forceFill(['sap_slp_code' => 173])->save();
+        $v = $this->submitted([['item_code' => 'RW-4K', 'quantity' => 1, 'discount_percent' => 0], ['item_code' => 'RW-LS', 'quantity' => 1, 'discount_percent' => 0]], 'BQ');
+        $this->as($this->exec)->post("/quotations/{$v->id}/issue")->assertSessionHasNoErrors();
+
+        $q = QueueItem::where('doc_type', 'quotation')->sole()->payload;
+        $this->assertSame(173, $q['SalesPersonCode']);
+        $this->assertSame(['CSGST5', 'CSGST18'], array_column($q['DocumentLines'], 'TaxCode'), 'Telangana customer: CGST + SGST');
+        $this->assertSame(['STK-WH', 'STK-WH'], array_column($q['DocumentLines'], 'WarehouseCode'));
+
+        $bp = QueueItem::where('doc_type', 'business_partner')->sole()->payload;
+        $this->assertSame([3001, 103, 'TS', 'UN_REGSTD_PARTY'], [$bp['Series'], $bp['GroupCode'], $bp['BPAddresses'][0]['State'], $bp['BPAddresses'][0]['GSTIN']]);
     }
 }

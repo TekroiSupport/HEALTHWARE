@@ -2,17 +2,17 @@
 
 namespace App\Services;
 
+use App\Domain\Accounts\IndianState;
 use App\Domain\Identity\Role;
 use App\Domain\Quotations\ApprovalRoute;
 use App\Domain\Quotations\QuoteWorkflow;
 use App\Models\Opportunity;
-use App\Models\QueueItem;
 use App\Models\QuoteVersion;
+use App\Models\SapItem;
 use App\Models\User;
 use App\Notifications\QuoteDecided;
 use App\Notifications\QuoteNeedsApproval;
 use App\Sap\DocumentType;
-use App\Sap\Payloads\LeadBusinessPartnerPayload;
 use App\Sap\Payloads\SalesQuotationPayload;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -128,7 +128,22 @@ final class QuoteApprovals
             throw ValidationException::withMessages(['issue' => 'Only an approved version can be issued.']);
         }
 
-        DB::transaction(function () use ($by, $v) {
+        // what SAP needs, checked before anything changes (decisions D22, D24)
+        $v->loadMissing('lines', 'opportunity.account', 'opportunity.owner');
+        $account = $v->opportunity->account;
+        $rates = SapItem::whereIn('item_code', $v->lines->pluck('item_code'))->pluck('gst_rate', 'item_code')->all();
+        $problems = app(SapCustomers::class)->problems($account);
+        if (! IndianState::exists($account->state) && $problems === []) {
+            $problems[] = "Set the state on {$account->name}: SAP needs it for GST.";
+        }
+        if (($missing = SalesQuotationPayload::itemsWithoutRate($v, $rates)) !== []) {
+            $problems[] = 'Sales Support must set the GST rate of '.implode(', ', $missing).'.';
+        }
+        if ($problems !== []) {
+            throw ValidationException::withMessages(['issue' => implode(' ', $problems)]);
+        }
+
+        DB::transaction(function () use ($by, $v, $account, $rates) {
             QuoteVersion::where('opportunity_id', $v->opportunity_id)->where('id', '!=', $v->id)
                 ->whereIn('status', [QuoteWorkflow::ISSUED, QuoteWorkflow::APPROVED])
                 ->update(['status' => QuoteWorkflow::SUPERSEDED]);
@@ -141,17 +156,18 @@ final class QuoteApprovals
             ]);
             $v->approvals()->create(['step_role' => 'EXEC', 'action' => 'issued', 'by_user_id' => $by->id]);
 
-            $account = $v->opportunity->account;
-            $parent = null;
-            if ($account->sap_card_code === null) {
-                $parent = QueueItem::where(['doc_type' => DocumentType::BusinessPartner->value, 'record_type' => 'account', 'record_id' => $account->id])->first()
-                    ?? $this->queue->add(DocumentType::BusinessPartner, 'create', 'account', $account->id, 1, LeadBusinessPartnerPayload::from($account), $by->id);
-            }
+            $parent = app(SapCustomers::class)->jobFor($account, $by, 'issue');
 
             $finalApproval = $v->approvals()->where('action', 'approve')->latest('id')->value('id');
             $this->queue->add(
                 DocumentType::Quotation, 'create', 'quote_version', $v->id, 1,
-                SalesQuotationPayload::from($v->fresh(), $account->sap_card_code, $finalApproval),
+                SalesQuotationPayload::from($v->fresh(), $account->sap_card_code, $finalApproval, [
+                    'state' => $account->state,
+                    'companyState' => (string) config('crm.company_state'),
+                    'rates' => $rates,
+                    'warehouse' => (string) config('crm.quote_warehouse'),
+                    'salesPerson' => $v->opportunity->owner?->sap_slp_code,
+                ]),
                 $by->id, $parent,
             );
         });

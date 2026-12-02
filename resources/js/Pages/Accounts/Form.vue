@@ -92,8 +92,11 @@ function submit() {
             <Field id="city" label="City" :error="form.errors.city" required>
                 <input id="city" v-model="form.city" :class="input" maxlength="80" autocomplete="address-level2" />
             </Field>
-            <Field id="state" label="State" :error="form.errors.state">
-                <input id="state" v-model="form.state" :class="input" maxlength="50" autocomplete="address-level1" />
+            <Field id="state" label="State" :error="form.errors.state" hint="Needed before the first quotation is issued: it decides the GST.">
+                <select id="state" v-model="form.state" :class="input" autocomplete="address-level1">
+                    <option value="">Choose</option>
+                    <option v-for="st in options.states" :key="st.code" :value="st.code">{{ st.label }}</option>
+                </select>
             </Field>
             <Field id="pin" label="PIN code" :error="form.errors.pin" hint="Sets the cluster when the PIN is in the territory list.">
                 <input id="pin" v-model="form.pin" :class="input" inputmode="numeric" maxlength="7" autocomplete="postal-code" />
