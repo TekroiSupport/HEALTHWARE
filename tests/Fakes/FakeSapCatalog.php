@@ -34,6 +34,9 @@ class FakeSapCatalog extends SapCatalog
     /** @var array<int, array{name: string, locked: bool}> */
     public array $series = [];
 
+    /** @var list<array<string, mixed>> */
+    public array $partners = [];
+
     public string $state = 'TS';
 
     public bool $broken = false;
@@ -107,5 +110,13 @@ class FakeSapCatalog extends SapCatalog
     public function companyState(): ?string
     {
         return $this->state;
+    }
+
+    public function partners(string $after, ?string $since, int $limit): array
+    {
+        $rows = array_values(array_filter($this->partners, fn ($p) => $p['card_code'] > $after && ($since === null || ($p['sap_updated_on'] ?? '') >= $since)));
+        usort($rows, fn ($a, $b) => strcmp($a['card_code'], $b['card_code']));
+
+        return array_slice($rows, 0, $limit);
     }
 }
