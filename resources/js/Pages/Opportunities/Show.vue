@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Field from '../../Components/Field.vue';
 import { money } from '../../money.js';
@@ -9,6 +9,8 @@ const props = defineProps({
     moves: { type: Array, required: true },
     options: { type: Object, required: true },
     canEdit: { type: Boolean, required: true },
+    quotes: { type: Array, default: () => [] },
+    newQuoteCategories: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -132,6 +134,34 @@ function submit() {
                         <button type="button" class="px-3 py-2 text-muted underline" @click="move.reset()">Cancel</button>
                     </div>
                 </form>
+            </section>
+
+            <section class="rounded-xl border border-line bg-card">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+                    <h2 class="font-semibold">Quotations</h2>
+                    <div v-if="newQuoteCategories.length" class="flex flex-wrap gap-2">
+                        <button
+                            v-for="c in newQuoteCategories"
+                            :key="c.value"
+                            type="button"
+                            class="rounded-lg border border-line px-3 py-1 text-sm"
+                            @click="router.post(`/opportunities/${o.id}/quotations`, { category: c.value })"
+                        >
+                            + {{ c.label }}
+                        </button>
+                    </div>
+                </div>
+                <p v-if="page.props.errors?.category" class="px-4 pt-3 text-sm text-bad">{{ page.props.errors.category }}</p>
+                <p v-if="quotes.length === 0" class="p-4 text-muted">No quotations yet.</p>
+                <ul v-else class="divide-y divide-line">
+                    <li v-for="q in quotes" :key="q.id" class="flex flex-wrap items-start justify-between gap-2 p-4 text-sm">
+                        <div>
+                            <Link :href="`/quotations/${q.id}`" class="font-medium hover:text-brand">{{ q.label }} · {{ q.category }}</Link>
+                            <p class="text-muted">{{ q.route }}</p>
+                        </div>
+                        <div class="text-right"><p class="font-medium">{{ money(q.value) }}</p><p class="text-muted">{{ q.status }}</p></div>
+                    </li>
+                </ul>
             </section>
 
             <section class="rounded-xl border border-line bg-card">

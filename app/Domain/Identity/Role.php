@@ -66,6 +66,15 @@ enum Role: string
     }
 
     /**
+     * MSP is shown on screen to Sales Exec and above (section 3.2, decision D3).
+     * It is never printed on a quotation.
+     */
+    public function seesMsp(): bool
+    {
+        return in_array($this, [self::Exec, self::Rm, self::Nsm, self::Support], true);
+    }
+
+    /**
      * The Admin role may not create or change sales records (section 3.4).
      */
     public function maySell(): bool

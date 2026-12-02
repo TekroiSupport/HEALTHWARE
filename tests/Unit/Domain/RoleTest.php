@@ -48,6 +48,14 @@ class RoleTest extends TestCase
         }
     }
 
+    public function test_msp_is_seen_by_sales_exec_and_above_only(): void
+    {
+        $sees = [Role::Exec, Role::Rm, Role::Nsm, Role::Support];
+        foreach (Role::cases() as $role) {
+            $this->assertSame(in_array($role, $sees, true), $role->seesMsp(), $role->value);
+        }
+    }
+
     public function test_only_admin_may_not_sell(): void
     {
         foreach (Role::cases() as $role) {
