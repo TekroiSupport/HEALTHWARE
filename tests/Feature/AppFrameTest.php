@@ -39,7 +39,9 @@ class AppFrameTest extends TestCase
                 ->where('nav.0.label', 'Home')
                 ->where('nav.0.href', '/')
                 ->where('nav.1.label', 'Leads')
-                ->where('nav.1.href', null));
+                ->where('nav.1.href', '/leads')
+                ->where('nav.2.label', 'Universe')
+                ->where('nav.2.href', null));
     }
 
     public function test_coming_soon_shows_the_menu_label(): void

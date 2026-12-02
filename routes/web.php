@@ -5,7 +5,10 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\DoctorController;
+use App\Http\Controllers\LeadController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotYetPostedController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -24,7 +27,22 @@ Route::middleware('auth')->group(function () {
 
 // The app: password and SMS code both passed
 Route::middleware(['auth', 'two-factor'])->group(function () {
-    Route::get('/', fn () => Inertia::render('Home'))->name('home.index');
+    Route::get('/', fn (Request $request) => Inertia::render('Home', [
+        'notifications' => $request->user()->unreadNotifications()->latest()->limit(20)->get()
+            ->map(fn ($n) => ['id' => $n->id, 'title' => $n->data['title'] ?? '', 'body' => $n->data['body'] ?? '', 'at' => $n->created_at->diffForHumans()]),
+    ]))->name('home.index');
+    Route::get('/notifications/{id}', [NotificationController::class, 'open'])->name('notifications.open');
+
+    // Leads (docs/SPEC.md section 7.1)
+    Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
+    Route::get('/leads/{lead}', [LeadController::class, 'show'])->whereNumber('lead')->name('leads.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::get('/leads/new', [LeadController::class, 'create'])->name('leads.create');
+        Route::post('/leads', [LeadController::class, 'store'])->name('leads.store');
+        Route::post('/leads/{lead}/move', [LeadController::class, 'move'])->whereNumber('lead')->name('leads.move');
+        Route::post('/leads/{lead}/assign', [LeadController::class, 'assign'])->whereNumber('lead')->name('leads.assign');
+        Route::put('/leads/{lead}/profile', [LeadController::class, 'updateProfile'])->whereNumber('lead')->name('leads.profile');
+    });
 
     // Accounts (docs/SPEC.md section 8.1)
     Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');

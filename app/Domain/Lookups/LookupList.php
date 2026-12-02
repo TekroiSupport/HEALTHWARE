@@ -36,6 +36,7 @@ enum LookupList: string
     case AccountTag = 'account_tag';
     case KolLevel = 'kol_level';
     case ConsentSource = 'consent_source';
+    case ContactRole = 'contact_role';
 
     public const OTHER = 'OTHER';
 
@@ -114,8 +115,26 @@ enum LookupList: string
                 'WRITTEN' => 'Signed form', 'WHATSAPP_OPT_IN' => 'Opt-in message on WhatsApp', 'EMAIL_REPLY' => 'Reply by email',
                 'VERBAL' => 'Told the Sales Exec in person', 'WITHDRAWN_BY_DOCTOR' => 'Doctor asked to stop', self::OTHER => 'Other',
             ],
-            self::ProductCategory, self::ColdCallReason, self::CallOutcome,
-            self::ClosureReason, self::Competitor, self::EquipmentStatus => [],
+            self::ProductCategory => [ // product interest as in the accepted prototype; Admin adds the rest
+                'BK_ULTRASOUND' => 'BK ultrasound', 'DORNIER_DELTA' => 'Dornier Delta III Pro', 'DORNIER_COMPACT' => 'Dornier Compact Sigma',
+                'EMS_LASERCLAST' => 'EMS Laserclast', 'EMS_LITHOCLAST' => 'EMS Lithoclast', 'EMS_LITHOCLAST_AMC' => 'EMS Lithoclast AMC',
+                'RW_LOGIC_4K' => 'ENDOCAM Logic 4K', 'RW_PIEZOLITH' => 'Richard Wolf Piezolith 3000', 'TOUMAI' => 'Toumai',
+                'WELLEAD' => 'Wellead consumables',
+            ],
+            self::ContactRole => [ // for leads who are not clinicians, as in the prototype
+                'ADMINISTRATION' => 'Hospital administration', 'BIOMEDICAL' => 'Biomedical engineering',
+                'PURCHASE' => 'Purchase / procurement', 'MEDICAL_SUPERINTENDENT' => 'Medical superintendent',
+                'FINANCE' => 'Finance', self::OTHER => 'Other',
+            ],
+            self::ColdCallReason => [ // proposed; HWPL to confirm
+                'NO_BUDGET' => 'No budget', 'NO_REQUIREMENT' => 'No current requirement', 'HAS_EQUIPMENT' => 'Already has equipment',
+                'NOT_DECISION_MAKER' => 'Not the decision maker', 'NOT_REACHABLE' => 'Could not reach', self::OTHER => 'Other',
+            ],
+            self::ClosureReason => [ // proposed; HWPL to confirm
+                'NOT_INTERESTED' => 'Not interested', 'DUPLICATE' => 'Duplicate lead', 'INVALID_CONTACT' => 'Wrong or invalid contact',
+                'BOUGHT_ELSEWHERE' => 'Bought from someone else', 'NO_RESPONSE' => 'No response after follow-ups', self::OTHER => 'Other',
+            ],
+            self::CallOutcome, self::Competitor, self::EquipmentStatus => [],
         };
     }
 

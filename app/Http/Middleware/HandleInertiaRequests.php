@@ -39,6 +39,7 @@ class HandleInertiaRequests extends Middleware
             'company' => $request->user()?->company ?? 'HWPL',
             'nav' => $role === null ? [] : $this->menu($role),
             'menuKey' => $this->menuKey($request),
+            'unreadNotifications' => fn () => $role === null ? 0 : $request->user()->unreadNotifications()->count(),
             // a link in the top bar while any of the user's changes have not reached SAP
             'unposted' => fn () => $role === null ? null : NotYetPostedController::visibleTo($request->user())
                 ->where('status', '!=', QueueStatus::Posted->value)
