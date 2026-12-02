@@ -122,4 +122,12 @@ class Opportunity extends Model
             ->whereIn('opportunities.owner_id', $owners->ownerIds)
             ->orWhereIn('opportunities.account_id', Account::query()->whereIn('cluster_id', $clusters)->select('id')));
     }
+
+    /**
+     * @return HasMany<Activity, $this>
+     */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
 }

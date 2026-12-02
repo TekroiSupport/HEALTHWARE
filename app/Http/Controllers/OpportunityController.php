@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Activities\ActivityRules;
 use App\Domain\Leads\LeadFlow;
 use App\Domain\Leads\LeadStatus;
 use App\Domain\Lookups\LookupList;
@@ -21,6 +22,7 @@ use App\Services\Opportunities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -65,6 +67,9 @@ class OpportunityController extends Controller
             'principal' => $o->principal->name,
             'source' => $labels['source'][$o->source] ?? $o->source,
             'ageDays' => (int) $o->created_at->diffInDays(now()),
+            // prototype: "No activity 30 d" on open opportunities
+            'inactive' => $o->stage->isOpen()
+                && Carbon::parse($o->last_activity_at ?? $o->created_at)->lt(now()->subDays(ActivityRules::INACTIVE_DAYS)),
         ];
 
         $props = [
@@ -89,6 +94,7 @@ class OpportunityController extends Controller
                     'count' => (clone $q)->count(),
                     'value' => (float) (clone $q)->sum('expected_value'),
                     'cards' => $q->with(['account:id,name', 'owner:id,name', 'principal:id,name'])
+                        ->withMax(['activities as last_activity_at' => fn ($q) => $q->where('status', 'COMPLETED')], 'starts_at')
                         ->orderByDesc('expected_value')->limit(self::CARDS_PER_STAGE)->get()->map($card),
                     'next' => match ($s) {
                         Stage::A => 'B', Stage::B => 'C', Stage::C => 'D', Stage::D => 'F', default => null
@@ -102,6 +108,7 @@ class OpportunityController extends Controller
         $list = (clone $base)
             ->when($stage, fn (Builder $q) => $q->where('stage', $stage->value))
             ->with(['account:id,name', 'owner:id,name', 'principal:id,name'])
+            ->withMax(['activities as last_activity_at' => fn ($q) => $q->where('status', 'COMPLETED')], 'starts_at')
             ->orderByDesc('expected_value')
             ->paginate(self::PAGE_SIZE)->withQueryString()
             ->through($card);
@@ -171,6 +178,7 @@ class OpportunityController extends Controller
         $facts = $this->opportunities->facts($o);
 
         return Inertia::render('Opportunities/Show', [
+            'activities' => ActivityController::panel($request->user(), 'opportunity_id', $o->id),
             'opportunity' => [
                 'id' => $o->id,
                 'title' => $o->title,

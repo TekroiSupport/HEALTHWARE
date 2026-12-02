@@ -91,7 +91,7 @@ const range = computed(() => {
                     </td>
                     <td class="px-4 py-3 whitespace-nowrap">{{ d.kol ?? '' }}</td>
                     <td class="px-4 py-3"><ConsentBadges :whatsapp="d.whatsapp" :email="d.email" /></td>
-                    <td class="px-4 py-3 text-muted">—</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-muted">{{ d.lastContact ?? '—' }}</td>
                 </tr>
             </tbody>
         </table>

@@ -57,4 +57,12 @@ class Doctor extends Model
         $query->where('doctors.company', $user->company)
             ->whereHas('accounts', fn (Builder $q) => $q->visibleTo($user));
     }
+
+    /**
+     * @return HasMany<Activity, $this>
+     */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
 }

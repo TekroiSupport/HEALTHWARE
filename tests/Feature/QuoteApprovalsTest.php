@@ -14,6 +14,7 @@ use App\Models\QueueItem;
 use App\Models\QuoteVersion;
 use App\Models\Region;
 use App\Models\User;
+use App\Notifications\Escalation;
 use App\Notifications\QuoteDecided;
 use App\Notifications\QuoteNeedsApproval;
 use App\Sap\DocumentType;
@@ -22,6 +23,7 @@ use App\Services\CrmQueue;
 use App\Services\Opportunities;
 use App\Services\QueueWorker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -316,5 +318,26 @@ class QuoteApprovalsTest extends TestCase
             ->has('waiting', 0)
             ->where('mine.0.status', 'Sent back')
             ->where('mine.0.lastRemark', 'Too deep'));
+    }
+
+    public function test_an_approval_waiting_a_day_escalates_to_the_nsm_once_and_resets_on_a_decision(): void
+    {
+        $v = $this->submitted([['item_code' => 'RW-T30', 'quantity' => 1, 'discount_percent' => 22, 'msp_reason' => 'Storz offer']]);
+        $this->assertSame('PENDING', $v->status);
+        Notification::fake();
+
+        $this->artisan('crm:send-escalations')->assertSuccessful();
+        Notification::assertNothingSent(); // not a day yet
+
+        $this->travel(25)->hours();
+        $this->artisan('crm:send-escalations')->assertSuccessful();
+        $this->artisan('crm:send-escalations')->assertSuccessful();
+        Notification::assertSentToTimes($this->nsm, Escalation::class, 1);
+        Notification::assertNotSentTo($this->exec, Escalation::class);
+        $this->assertNotNull($v->refresh()->escalated_at);
+
+        // the RM decides: the wait at the next step starts again
+        $this->decide($this->rm, $v, 'approve')->assertSessionHasNoErrors();
+        $this->assertNull($v->refresh()->escalated_at);
     }
 }

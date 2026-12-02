@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import ActivityPanel from '../../Components/ActivityPanel.vue';
 import ConsentBadges from '../../Components/ConsentBadges.vue';
 import Field from '../../Components/Field.vue';
 import { money } from '../../money.js';
@@ -13,6 +14,7 @@ const props = defineProps({
     kolLevels: { type: Array, required: true },
     existingDoctor: { type: Object, default: null },
     canEdit: { type: Boolean, required: true },
+    activities: { type: Object, required: true },
 });
 
 const page = usePage();
@@ -28,7 +30,6 @@ const tabs = [
 ];
 const comesWith = {
     installed: 'the installed-base module (equipment cards from SAP)',
-    activity: 'the Activities module',
     financials: 'the SAP connection (orders, invoices, receivables and ageing, read-only)',
     service: 'the service integration',
 };
@@ -213,6 +214,8 @@ const facts = computed(() => [
             </li>
         </ul>
     </section>
+
+    <ActivityPanel v-else-if="tab === 'activity'" class="mt-6" :panel="activities" :can-plan="activities.canPlan" :default-subject="`Visit ${account.name}`" />
 
     <div v-else-if="tab !== 'overview'" class="mt-6 rounded-xl border border-line bg-card p-6 text-muted">
         This section arrives with {{ comesWith[tab] }}.

@@ -2,10 +2,12 @@
 
 use App\Domain\Identity\Navigation;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\DoctorController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotYetPostedController;
@@ -33,7 +35,18 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
     Route::get('/', fn (Request $request) => Inertia::render('Home', [
         'notifications' => $request->user()->unreadNotifications()->latest()->limit(20)->get()
             ->map(fn ($n) => ['id' => $n->id, 'title' => $n->data['title'] ?? '', 'body' => $n->data['body'] ?? '', 'at' => $n->created_at->diffForHumans()]),
+        ...HomeController::today($request->user()),
     ]))->name('home.index');
+
+    // Activities (docs/SPEC.md section 14)
+    Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
+    Route::get('/activities/{activity}', [ActivityController::class, 'show'])->whereNumber('activity')->name('activities.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/activities', [ActivityController::class, 'store'])->name('activities.store');
+        Route::post('/activities/{activity}/complete', [ActivityController::class, 'complete'])->whereNumber('activity')->name('activities.complete');
+        Route::post('/activities/{activity}/reschedule', [ActivityController::class, 'reschedule'])->whereNumber('activity')->name('activities.reschedule');
+        Route::post('/activities/{activity}/cancel', [ActivityController::class, 'cancel'])->whereNumber('activity')->name('activities.cancel');
+    });
     Route::get('/notifications/{id}', [NotificationController::class, 'open'])->name('notifications.open');
 
     // Leads (docs/SPEC.md section 7.1)

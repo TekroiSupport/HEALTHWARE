@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import ActivityPanel from '../../Components/ActivityPanel.vue';
 import Field from '../../Components/Field.vue';
 import { money } from '../../money.js';
 
@@ -11,6 +12,7 @@ const props = defineProps({
     canEdit: { type: Boolean, required: true },
     quotes: { type: Array, default: () => [] },
     newQuoteCategories: { type: Array, default: () => [] },
+    activities: { type: Object, required: true },
 });
 
 const page = usePage();
@@ -196,6 +198,8 @@ function submit() {
                 <p v-else>{{ o.contact }}</p>
                 <p v-if="o.remarks" class="mt-3 border-t border-line pt-3 text-muted">{{ o.remarks }}</p>
             </section>
+            <ActivityPanel :panel="activities" :can-plan="activities.canPlan" default-subject="Follow up" />
+
             <section class="rounded-xl border border-line bg-card">
                 <h2 class="border-b border-line px-4 py-3 font-semibold">History</h2>
                 <ol class="divide-y divide-line">

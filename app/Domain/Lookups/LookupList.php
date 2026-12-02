@@ -137,7 +137,12 @@ enum LookupList: string
             self::Competitor => [ // the competitors the accepted prototype's library names; Admin adds the rest
                 'KARL_STORZ' => 'Karl Storz', 'OLYMPUS' => 'Olympus', self::OTHER => 'Other',
             ],
-            self::CallOutcome, self::EquipmentStatus => [],
+            self::CallOutcome => [ // proposed; HWPL to confirm (decision D21)
+                'INTERESTED' => 'Interested', 'NEEDS_INFO' => 'Wants more information', 'DEMO_REQUESTED' => 'Asked for a demo',
+                'QUOTE_REQUESTED' => 'Asked for a quotation', 'NOT_INTERESTED' => 'Not interested', 'NO_RESPONSE' => 'No response',
+                'CALL_BACK' => 'Asked to call back', self::OTHER => 'Other',
+            ],
+            self::EquipmentStatus => [],
         };
     }
 

@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
 const nav = computed(() => page.props.nav ?? []);
@@ -11,6 +11,19 @@ const open = ref(false);
 
 /** The current screen's menu key, sent by the server with every page. */
 const current = computed(() => page.props.menuKey ?? null);
+
+/** Pop-up reminders: the server lists unread ones that ask to pop up; check again every minute. */
+const dismissed = ref([]);
+const popups = computed(() => (page.props.popups ?? []).filter((p) => !dismissed.value.includes(p.id)));
+let timer = null;
+onMounted(() => {
+    timer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+            router.reload({ only: ['popups', 'unreadNotifications'] });
+        }
+    }, 60000);
+});
+onBeforeUnmount(() => clearInterval(timer));
 
 /** A module that is not built yet has no route; its entry says so. */
 function href(item) {
@@ -76,6 +89,18 @@ function href(item) {
             <main class="min-w-0 flex-1 p-4 lg:p-6">
                 <slot />
             </main>
+        </div>
+
+        <div v-if="popups.length" class="fixed right-4 bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)] space-y-2" role="status" aria-live="polite">
+            <div v-for="p in popups" :key="p.id" class="rounded-xl border border-brand bg-card p-4 shadow-lg">
+                <p class="font-semibold">{{ p.title }}</p>
+                <p class="mt-1 text-sm text-muted">{{ p.body }}</p>
+                <div class="mt-3 flex gap-3 text-sm">
+                    <!-- a plain link: opening marks it read on the server, then goes to the activity -->
+                    <a :href="`/notifications/${p.id}`" class="font-medium text-brand underline">Open</a>
+                    <button type="button" class="text-muted underline" @click="dismissed.push(p.id)">Later</button>
+                </div>
+            </div>
         </div>
     </div>
 </template>

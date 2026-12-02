@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import ActivityPanel from '../../Components/ActivityPanel.vue';
 import ConsentBadges from '../../Components/ConsentBadges.vue';
 import Field from '../../Components/Field.vue';
 
@@ -8,6 +9,7 @@ const props = defineProps({
     doctor: { type: Object, required: true },
     options: { type: Object, required: true },
     canEdit: { type: Boolean, required: true },
+    activities: { type: Object, required: true },
 });
 
 const page = usePage();
@@ -166,5 +168,6 @@ function makePrimary(h) {
                 </li>
             </ul>
         </section>
+        <ActivityPanel class="lg:col-span-2" :panel="activities" :can-plan="activities.canPlan" :default-subject="`Call ${doctor.name}`" />
     </div>
 </template>
