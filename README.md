@@ -18,4 +18,17 @@ Clickable prototype for flow review: https://sivapolu.github.io/hwpl-crm-prototy
 
 ## Status
 
-Specification written. Build order is in `docs/SPEC.md` section 22, starting with Phase 0 (foundation).
+Phase 0 (foundation) in progress: project setup done. Build order is in `docs/SPEC.md` section 22.
+
+## Run it locally
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+npm ci
+npm run build
+php artisan test
+```
+
+For local work without SQL Server, set `DB_CONNECTION=sqlite` in `.env`.

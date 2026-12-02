@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Domain\Identity\Navigation;
+use App\Domain\Identity\Role;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Inertia\Middleware;
+
+/**
+ * Data every screen receives: the signed-in user, their menu and the current menu entry.
+ *
+ * The menu is built from the user's role on the server (docs/SPEC.md section 3.2):
+ * the browser never decides what a user may open.
+ */
+class HandleInertiaRequests extends Middleware
+{
+    protected $rootView = 'app';
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        $role = $this->role($request);
+
+        return [
+            ...parent::share($request),
+            'auth' => [
+                'user' => $role === null ? null : [
+                    'name' => $request->user()->name,
+                    'role' => $role->value,
+                    'roleLabel' => $role->label(),
+                ],
+            ],
+            'company' => 'HWPL',
+            'nav' => $role === null ? [] : $this->menu($role),
+            'menuKey' => $this->menuKey($request),
+        ];
+    }
+
+    /**
+     * The user's role, or null for a guest. The role column arrives with the sign-in module.
+     */
+    private function role(Request $request): ?Role
+    {
+        $value = $request->user()?->getAttribute('role');
+
+        return $value instanceof Role ? $value : (is_string($value) ? Role::tryFrom($value) : null);
+    }
+
+    /**
+     * Menu entries with a link to the module's index route once that module exists.
+     *
+     * @return list<array{key: string, label: string, href: string|null}>
+     */
+    private function menu(Role $role): array
+    {
+        return array_map(function (array $item) {
+            $route = $item['key'].'.index';
+
+            return [...$item, 'href' => Route::has($route) ? route($route, absolute: false) : null];
+        }, Navigation::for($role));
+    }
+
+    /**
+     * The menu entry the current route belongs to: the part of its name before the first dot.
+     */
+    private function menuKey(Request $request): ?string
+    {
+        $name = $request->route()?->getName();
+
+        if ($name === 'coming-soon') {
+            return $request->route('key');
+        }
+
+        return $name === null ? null : explode('.', $name)[0];
+    }
+}

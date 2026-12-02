@@ -1,0 +1,32 @@
+@import 'tailwindcss';
+
+@source '../**/*.blade.php';
+@source '../**/*.js';
+@source '../**/*.vue';
+
+/* Colours from the accepted prototype. Light by default, dark when the system asks for it. */
+@theme {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --color-bg: #f4f6f5;
+    --color-card: #ffffff;
+    --color-ink: #16211e;
+    --color-muted: #5d6b67;
+    --color-line: #d5ddda;
+    --color-brand: #127a6a;
+    --color-brand-ink: #ffffff;
+    --color-chip: #e6f1ee;
+    --color-bad: #b42318;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --color-bg: #111816;
+        --color-card: #1a2421;
+        --color-ink: #e8eeec;
+        --color-muted: #9aaba6;
+        --color-line: #2c3935;
+        --color-brand: #2fa58f;
+        --color-brand-ink: #08201b;
+        --color-chip: #1f3530;
+    }
+}
