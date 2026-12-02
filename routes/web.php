@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Identity\Navigation;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\NotYetPostedController;
@@ -23,6 +24,19 @@ Route::middleware('auth')->group(function () {
 // The app: password and SMS code both passed
 Route::middleware(['auth', 'two-factor'])->group(function () {
     Route::get('/', fn () => Inertia::render('Home'))->name('home.index');
+
+    // Accounts (docs/SPEC.md section 8.1)
+    Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
+    Route::get('/accounts/{account}', [AccountController::class, 'show'])->whereNumber('account')->name('accounts.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::get('/accounts/new', [AccountController::class, 'create'])->name('accounts.create');
+        Route::post('/accounts', [AccountController::class, 'store'])->name('accounts.store');
+        Route::get('/accounts/{account}/edit', [AccountController::class, 'edit'])->whereNumber('account')->name('accounts.edit');
+        Route::put('/accounts/{account}', [AccountController::class, 'update'])->whereNumber('account')->name('accounts.update');
+        Route::post('/accounts/{account}/departments', [AccountController::class, 'storeDepartment'])->whereNumber('account')->name('accounts.departments.store');
+        Route::put('/accounts/{account}/departments/{department}', [AccountController::class, 'updateDepartment'])->whereNumber(['account', 'department'])->name('accounts.departments.update');
+        Route::delete('/accounts/{account}/departments/{department}', [AccountController::class, 'destroyDepartment'])->whereNumber(['account', 'department'])->name('accounts.departments.destroy');
+    });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)
     Route::get('/not-yet-posted', [NotYetPostedController::class, 'index'])->name('not-yet-posted.index');

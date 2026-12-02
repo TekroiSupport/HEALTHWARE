@@ -1,0 +1,351 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domain\Accounts\DuplicateCheck;
+use App\Domain\Identity\Role;
+use App\Domain\Lookups\LookupList;
+use App\Domain\Territory\ClusterResolver;
+use App\Models\Account;
+use App\Models\Cluster;
+use App\Models\Lookup;
+use App\Models\User;
+use App\Services\Territory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Accounts list, create with "search before create", view and edit (docs/SPEC.md section 8.1).
+ */
+class AccountController extends Controller
+{
+    private const PAGE_SIZE = 50;
+
+    private const FILTERS = ['all', 'mine', 'cluster', 'key', 'government'];
+
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $filter = in_array($request->query('filter'), self::FILTERS, true) ? $request->query('filter') : 'all';
+        $search = trim((string) $request->query('q', ''));
+
+        $accounts = Account::query()
+            ->visibleTo($user)
+            ->with(['cluster.region:id,name', 'owner:id,name'])
+            ->when($filter === 'mine', fn (Builder $q) => $q->where('owner_id', $user->id))
+            ->when($filter === 'cluster', fn (Builder $q) => $q->whereIn('cluster_id', $user->territoryClusterIds() ?? []))
+            ->when($filter === 'key', fn (Builder $q) => $q->where('tag', 'KEY'))
+            ->when($filter === 'government', fn (Builder $q) => $q->where('classification', 'GOVERNMENT'))
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
+                ->where('name', 'like', '%'.$search.'%')
+                ->orWhere('city', 'like', '%'.$search.'%')
+                ->orWhere('sap_card_code', $search)))
+            ->orderBy('name')
+            ->paginate(self::PAGE_SIZE)
+            ->withQueryString()
+            ->through(fn (Account $a) => [
+                'id' => $a->id,
+                'name' => $a->name,
+                'tag' => $a->tag,
+                'place' => trim(($a->area ? $a->area.', ' : '').$a->city),
+                'sapCode' => $a->sap_card_code,
+                'classification' => $a->classification,
+                'region' => $a->cluster->region->name,
+                'cluster' => $a->cluster->name,
+                'owner' => $a->owner?->name,
+            ]);
+
+        return Inertia::render('Accounts/Index', [
+            'accounts' => $accounts,
+            'filter' => $filter,
+            'q' => $search,
+            'labels' => $this->labels(),
+            'canCreate' => $user->role->maySell(),
+        ]);
+    }
+
+    public function create(Request $request): Response
+    {
+        return Inertia::render('Accounts/Form', [
+            'account' => null,
+            'options' => $this->options($request->user()),
+            'canChangeCluster' => true,
+            'duplicates' => $request->session()->get('duplicates', []),
+        ]);
+    }
+
+    public function store(Request $request, Territory $territory): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $this->validated($request, $territory);
+
+        $matches = DuplicateCheck::matches(
+            ['name' => $data['name'], 'city' => $data['city'], 'gstin' => $data['gstin'] ?? null, 'phones' => [$data['phone'] ?? null]],
+            $this->candidates($user->company, $data)
+                ->map(fn (Account $a) => ['id' => $a->id, 'name' => $a->name, 'city' => $a->city, 'gstin' => $a->gstin, 'phones' => [$a->phone]]),
+        );
+
+        if ($matches !== [] && blank($request->input('duplicate_reason'))) {
+            // Show the existing accounts (name, city, owner only: they may belong to another team).
+            $existing = Account::with('owner:id,name')->findMany(array_column($matches, 'id'))->keyBy('id');
+
+            return back()->withInput()->with('duplicates', array_map(fn ($m) => [
+                'id' => $m['id'],
+                'name' => $existing[$m['id']]->name,
+                'city' => $existing[$m['id']]->city,
+                'owner' => $existing[$m['id']]->owner?->name,
+                'reasons' => $m['reasons'],
+            ], $matches));
+        }
+
+        $account = DB::transaction(function () use ($data, $user, $request, $matches) {
+            $account = new Account($data);
+            $account->company = $user->company;
+            $account->owner_id = $user->id;
+            $account->created_by = $user->id;
+            $account->duplicate_reason = $matches === [] ? null : (string) $request->input('duplicate_reason');
+            $account->save();
+
+            return $account;
+        });
+
+        return redirect()->route('accounts.show', $account)->with('status', 'Account created.');
+    }
+
+    public function show(Request $request, int $account): Response
+    {
+        $a = $this->visible($request, $account)->load(['cluster.region:id,name', 'owner:id,name', 'departments']);
+        $labels = $this->labels();
+
+        return Inertia::render('Accounts/Show', [
+            'account' => [
+                'id' => $a->id,
+                'name' => $a->name,
+                'classification' => $labels['classification'][$a->classification] ?? $a->classification,
+                'tag' => $labels['tag'][$a->tag] ?? null,
+                'address' => $a->address,
+                'area' => $a->area,
+                'city' => $a->city,
+                'state' => $a->state,
+                'pin' => $a->pin,
+                'region' => $a->cluster->region->name,
+                'cluster' => $a->cluster->name,
+                'owner' => $a->owner?->name,
+                'phone' => $a->phone,
+                'email' => $a->email,
+                'website' => $a->website,
+                'gstin' => $a->gstin,
+                'beds' => $a->beds,
+                'ots' => $a->ots,
+                'sapCode' => $a->sap_card_code,
+                'remarks' => $a->remarks,
+                'departments' => $a->departments->sortBy(fn ($d) => $labels['specialty'][$d->specialty] ?? $d->specialty)->values()->map(fn ($d) => [
+                    'id' => $d->id,
+                    'specialty' => $d->specialty,
+                    'specialtyLabel' => $labels['specialty'][$d->specialty] ?? $d->specialty,
+                    'beds' => $d->beds,
+                    'ots' => $d->ots,
+                    'cases' => $d->cases,
+                    'equipment' => $d->equipment,
+                ]),
+            ],
+            'specialties' => Lookup::options(LookupList::Specialty),
+            'canEdit' => $request->user()->role->maySell(),
+        ]);
+    }
+
+    public function edit(Request $request, int $account): Response
+    {
+        $a = $this->visible($request, $account);
+
+        return Inertia::render('Accounts/Form', [
+            'account' => $a->only(['id', 'name', 'classification', 'tag', 'address', 'area', 'city', 'state', 'pin', 'cluster_id', 'phone', 'email', 'website', 'gstin', 'beds', 'ots', 'remarks']),
+            'options' => $this->options($request->user()),
+            'canChangeCluster' => in_array($request->user()->role, [Role::Rm, Role::Nsm], true),
+            'duplicates' => [],
+        ]);
+    }
+
+    public function update(Request $request, int $account, Territory $territory): RedirectResponse
+    {
+        $a = $this->visible($request, $account);
+        $data = $this->validated($request, $territory, $a);
+
+        if ((int) $data['cluster_id'] !== $a->cluster_id
+            && ! Account::mayChangeCluster($request->user(), $a->cluster, Cluster::findOrFail($data['cluster_id']))) {
+            throw ValidationException::withMessages([
+                'cluster_id' => 'Moving an account to another cluster moves it to another team. Ask your Regional Manager.',
+            ]);
+        }
+
+        $a->update($data);
+
+        return redirect()->route('accounts.show', $a)->with('status', 'Account saved.');
+    }
+
+    public function storeDepartment(Request $request, int $account): RedirectResponse
+    {
+        $a = $this->visible($request, $account);
+        $data = $this->validatedDepartment($request);
+
+        if ($a->departments()->where('specialty', $data['specialty'])->exists()) {
+            throw ValidationException::withMessages(['specialty' => 'This department is already on the account.']);
+        }
+
+        $a->departments()->create($data);
+
+        return back()->with('status', 'Department added.');
+    }
+
+    public function updateDepartment(Request $request, int $account, int $department): RedirectResponse
+    {
+        $a = $this->visible($request, $account);
+        $d = $a->departments()->findOrFail($department);
+        $data = $this->validatedDepartment($request);
+
+        if ($data['specialty'] !== $d->specialty && $a->departments()->where('specialty', $data['specialty'])->exists()) {
+            throw ValidationException::withMessages(['specialty' => 'This department is already on the account.']);
+        }
+
+        $d->update($data);
+
+        return back()->with('status', 'Department saved.');
+    }
+
+    public function destroyDepartment(Request $request, int $account, int $department): RedirectResponse
+    {
+        $this->visible($request, $account)->departments()->findOrFail($department)->delete();
+
+        return back()->with('status', 'Department removed.');
+    }
+
+    /**
+     * An account the user may see, or 404 (never 403, so other teams' ids reveal nothing).
+     */
+    private function visible(Request $request, int $id): Account
+    {
+        return Account::query()->visibleTo($request->user())->findOrFail($id);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, Territory $territory, ?Account $account = null): array
+    {
+        // The cluster follows the PIN code when the map knows it (section 3.3).
+        if ($account === null && blank($request->input('cluster_id'))) {
+            $found = $territory->resolver()->resolve($request->input('pin'), $request->input('city'));
+            $request->merge(['cluster_id' => $found['cluster']]);
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'classification' => ['required', Lookup::rule(LookupList::AccountClassification)],
+            'tag' => ['nullable', Lookup::rule(LookupList::AccountTag)],
+            'address' => ['required', 'string', 'max:250'],
+            'area' => ['nullable', 'string', 'max:80'],
+            'city' => ['required', 'string', 'max:80'],
+            'state' => ['nullable', 'string', 'max:50'],
+            'pin' => ['nullable', 'string', function ($attr, $value, $fail) {
+                if (ClusterResolver::normalisePin($value) === null) {
+                    $fail('A PIN code is six digits, not starting with 0.');
+                }
+            }],
+            'cluster_id' => ['required', 'integer', function ($attr, $value, $fail) use ($request) {
+                if (! Cluster::whereKey($value)->whereHas('region', fn ($q) => $q->where('company', $request->user()->company))->exists()) {
+                    $fail('Choose the cluster.');
+                }
+            }],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'email' => ['nullable', 'email', 'max:120'],
+            'website' => ['nullable', 'string', 'max:150'],
+            'gstin' => ['nullable', 'string', function ($attr, $value, $fail) {
+                if (DuplicateCheck::gstin($value) === null) {
+                    $fail('A GSTIN has 15 characters, starting with the two-digit state code.');
+                }
+            }],
+            'beds' => ['nullable', 'integer', 'min:0', 'max:20000'],
+            'ots' => ['nullable', 'integer', 'min:0', 'max:500'],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'cluster_id.required' => 'The PIN code is not in the territory list yet: choose the cluster.',
+        ]);
+
+        $data['pin'] = ClusterResolver::normalisePin($data['pin'] ?? null);
+        $data['gstin'] = DuplicateCheck::gstin($data['gstin'] ?? null);
+        $data['cluster_id'] = (int) $data['cluster_id'];
+
+        return $data;
+    }
+
+    /**
+     * Accounts worth comparing with a new one: same city, same GSTIN, or a phone
+     * ending in the same ten digits. Narrowed in SQL so the check stays fast with
+     * thousands of hospitals; DuplicateCheck makes the final decision.
+     *
+     * @param  array<string, mixed>  $data
+     * @return Collection<int, Account>
+     */
+    private function candidates(string $company, array $data): Collection
+    {
+        $phone = substr(preg_replace('/\D+/', '', (string) ($data['phone'] ?? '')) ?? '', -10);
+
+        return Account::where('company', $company)
+            ->where(fn (Builder $q) => $q
+                ->whereRaw('LOWER(city) = ?', [mb_strtolower(trim($data['city']))])
+                ->when($data['gstin'] ?? null, fn (Builder $q, string $gstin) => $q->orWhere('gstin', $gstin))
+                ->when(strlen($phone) === 10, fn (Builder $q) => $q->orWhere('phone', 'like', '%'.substr($phone, -4))))
+            ->limit(500)
+            ->get(['id', 'name', 'city', 'gstin', 'phone']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatedDepartment(Request $request): array
+    {
+        return $request->validate([
+            'specialty' => ['required', Lookup::rule(LookupList::Specialty)],
+            'beds' => ['nullable', 'integer', 'min:0', 'max:5000'],
+            'ots' => ['nullable', 'integer', 'min:0', 'max:200'],
+            'cases' => ['nullable', 'string', 'max:250'],
+            'equipment' => ['nullable', 'string', 'max:250'],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function options(User $user): array
+    {
+        return [
+            'classifications' => Lookup::options(LookupList::AccountClassification),
+            'tags' => Lookup::options(LookupList::AccountTag),
+            'clusters' => Cluster::with('region:id,name')
+                ->whereHas('region', fn ($q) => $q->where('company', $user->company))
+                ->where('active', true)
+                ->get()
+                ->sortBy(fn (Cluster $c) => $c->region->name.' '.$c->name)
+                ->values()
+                ->map(fn (Cluster $c) => ['id' => $c->id, 'label' => $c->region->name.' · '.$c->name]),
+        ];
+    }
+
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private function labels(): array
+    {
+        return [
+            'classification' => array_column(Lookup::options(LookupList::AccountClassification), 'label', 'code'),
+            'tag' => array_column(Lookup::options(LookupList::AccountTag), 'label', 'code'),
+            'specialty' => array_column(Lookup::options(LookupList::Specialty), 'label', 'code'),
+        ];
+    }
+}
