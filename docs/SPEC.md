@@ -463,6 +463,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | D18 | Demo reports beyond R20 | to define | Clinical Apps |
 | D19 | SMS provider for sign-in codes, with DLT registration of sender ID and template | none yet; codes go to the server log until chosen | HWPL IT |
 | D20 | Cold-call reasons and lead closure reasons | proposed: No budget, No current requirement, Already has equipment, Not the decision maker, Could not reach, Other / Not interested, Duplicate lead, Wrong or invalid contact, Bought from someone else, No response after follow-ups, Other | Sales |
+| D21 | Call / activity outcomes | proposed: Interested, Wants more information, Asked for a demo, Asked for a quotation, Not interested, No response, Asked to call back, Other | Sales |
 
 ## 19. SAP-side prerequisites
 

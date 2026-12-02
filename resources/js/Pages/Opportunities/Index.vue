@@ -56,6 +56,7 @@ function go(params) {
                         <p class="text-sm font-medium">{{ o.title }}</p>
                         <p class="text-xs text-muted">{{ o.account }} · {{ o.owner ?? '—' }}</p>
                         <p class="mt-1 flex justify-between text-sm"><span class="font-semibold">{{ money(o.value) }}</span><span class="text-muted">{{ o.ageDays }} d</span></p>
+                        <p v-if="o.inactive" class="mt-1 text-xs font-medium text-bad">No activity 30 d</p>
                     </Link>
                 </li>
                 <li v-if="col.count > col.cards.length">

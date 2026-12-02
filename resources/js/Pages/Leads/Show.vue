@@ -1,7 +1,9 @@
 <script setup>
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import ActivityPanel from '../../Components/ActivityPanel.vue';
 import Field from '../../Components/Field.vue';
+import { localDate } from '../../dates.js';
 
 const props = defineProps({
     lead: { type: Object, required: true },
@@ -11,13 +13,14 @@ const props = defineProps({
     canEditProfile: { type: Boolean, required: true },
     profileOptions: { type: Object, required: true },
     profile: { type: Object, required: true },
+    activities: { type: Object, required: true },
 });
 
 const page = usePage();
 const status = computed(() => page.props.flash?.status);
 const input = 'w-full rounded-lg border border-line bg-card px-3 py-2';
 
-const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+const tomorrow = localDate(1);
 const move = useForm({ status: '', communication_type: '', cold_call_reason: '', closure_reason: '', follow_up_on: '', remarks: '' });
 const moveLabel = {
     CONTACTED: 'Record contact',
@@ -230,6 +233,8 @@ function saveProfile() {
                     <button type="submit" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink" :disabled="assign.processing">{{ lead.ownerId ? 'Reassign' : 'Assign' }}</button>
                 </form>
             </section>
+
+            <ActivityPanel :panel="activities" :can-plan="activities.canPlan" default-subject="Follow up" />
 
             <section class="rounded-xl border border-line bg-card">
                 <h2 class="border-b border-line px-4 py-3 font-semibold">History</h2>

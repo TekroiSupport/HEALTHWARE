@@ -45,6 +45,10 @@ class HandleInertiaRequests extends Middleware
                 ->where('status', '!=', QueueStatus::Posted->value)
                 ->selectRaw("COUNT(*) AS total, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed")
                 ->first()?->only(['total', 'failed']),
+            // pop-up reminders: unread notifications that ask to pop up, newest first (the layout polls for them)
+            'popups' => fn () => $role === null ? [] : $request->user()->unreadNotifications()
+                ->where('data', 'like', '%"popup":true%')->latest()->limit(3)->get()
+                ->map(fn ($n) => ['id' => $n->id, 'title' => $n->data['title'] ?? '', 'body' => $n->data['body'] ?? ''])->all(),
             'flash' => ['status' => $request->session()->get('status')],
         ];
     }

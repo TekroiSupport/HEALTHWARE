@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -59,6 +60,7 @@ class DoctorController extends Controller
                 ? $q->where('mobile', $mobile)
                 : $q->where('name', 'like', '%'.$search.'%'))
             ->with(['accounts:id,name,city', 'consents'])
+            ->withMax(['activities as last_contact_at' => fn ($q) => $q->where('status', 'COMPLETED')], 'starts_at')
             ->orderBy('name')
             ->paginate(self::PAGE_SIZE)
             ->withQueryString()
@@ -81,6 +83,7 @@ class DoctorController extends Controller
         $visibleAccountIds = Account::query()->visibleTo($user)->whereIn('id', $d->accounts->pluck('id'))->pluck('id')->all();
 
         return Inertia::render('Doctors/Show', [
+            'activities' => ActivityController::panel($request->user(), 'doctor_id', $d->id),
             'doctor' => [
                 ...$this->row($d, $labels),
                 'mobile' => MobileNumber::display($d->mobile),
@@ -291,6 +294,7 @@ class DoctorController extends Controller
             'whatsapp' => $consent['whatsapp']['granted'],
             'email' => $consent['email']['granted'],
             'whatsappSince' => $consent['whatsapp']['since']?->format('d M Y'),
+            'lastContact' => $d->last_contact_at ? Carbon::parse($d->last_contact_at)->format('d M') : null,
             'emailSince' => $consent['email']['since']?->format('d M Y'),
         ];
     }

@@ -145,6 +145,7 @@ class LeadController extends Controller
         $mayWork = $this->mayWork($user, $l);
 
         return Inertia::render('Leads/Show', [
+            'activities' => ActivityController::panel($request->user(), 'lead_id', $l->id),
             'lead' => [
                 'id' => $l->id,
                 'name' => $l->contact_name,

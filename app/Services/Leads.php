@@ -188,6 +188,10 @@ final class Leads
             }
             $lead->update($changes);
 
+            if ($to === LeadStatus::Contacted && filled($input['communication_type'] ?? null)) {
+                app(Activities::class)->logLeadContact($by, $lead, $input['communication_type'], $input['follow_up_on'] ?? null, $input['remarks'] ?? null);
+            }
+
             $lead->history()->create([
                 'kind' => 'status',
                 'from_status' => $from->value,

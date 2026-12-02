@@ -92,6 +92,7 @@ final class QuoteApprovals
                 'route' => $route,
                 'route_summary' => ApprovalRoute::describe($next['steps']),
                 'approved_at' => $next['status'] === QuoteWorkflow::APPROVED ? now() : null,
+                'escalated_at' => null, // a new step starts its own 24 hours
             ]);
             $v->approvals()->create(['step_role' => $step->value, 'action' => $action, 'remarks' => $remarks, 'by_user_id' => $by->id]);
         });

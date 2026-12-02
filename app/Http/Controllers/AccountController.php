@@ -136,6 +136,7 @@ class AccountController extends Controller
         $labels = $this->labels();
 
         return Inertia::render('Accounts/Show', [
+            'activities' => ActivityController::panel($request->user(), 'account_id', $a->id),
             'account' => [
                 'id' => $a->id,
                 'name' => $a->name,
