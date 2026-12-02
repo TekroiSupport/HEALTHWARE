@@ -459,7 +459,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | D14 | WhatsApp provider | WhatsApp Business API with consent | IT |
 | D15 | Second company (Theracis, shown by the company switch in the accepted prototype) | build the company switch; every record carries a company id; Theracis goes live once its SAP company name and masters are given | Leadership |
 | D16 | "Basic customer profile" fields on a lead | to define with Dr Ramana | Sales |
-| D17 | Hospital profile specialty list | to define with Dr Ramana and Mr Umesh | Sales |
+| D17 | Hospital profile specialty list | the 16 specialties of the accepted prototype's Universe filter (seeded; Admin can add more) | Dr Ramana, Mr Umesh |
 | D18 | Demo reports beyond R20 | to define | Clinical Apps |
 | D19 | SMS provider for sign-in codes, with DLT registration of sender ID and template | none yet; codes go to the server log until chosen | HWPL IT |
 

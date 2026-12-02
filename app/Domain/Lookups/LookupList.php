@@ -33,6 +33,7 @@ enum LookupList: string
     case EventType = 'event_type';
     case EquipmentStatus = 'equipment_status';
     case QuoteCategory = 'quote_category';
+    case AccountTag = 'account_tag';
 
     public const OTHER = 'OTHER';
 
@@ -98,7 +99,15 @@ enum LookupList: string
                 'CALL' => 'Call', 'VISIT' => 'Visit', 'SEND_BROCHURE' => 'Send brochure', 'DEMO' => 'Demo',
                 'QUOTE' => 'Send quotation', 'NONE' => 'None', self::OTHER => 'Other',
             ],
-            self::ProductCategory, self::Specialty, self::ColdCallReason, self::CallOutcome,
+            self::Specialty => [ // from the accepted prototype's Universe filter (decision D17)
+                'UROLOGY' => 'Urology', 'NEPHROLOGY' => 'Nephrology', 'GENERAL_LAP' => 'General & laparoscopic surgery',
+                'HPB' => 'Surgical gastroenterology / HPB', 'MED_GASTRO' => 'Medical gastroenterology', 'OBGYN' => 'Obstetrics & gynaecology',
+                'SURG_ONC' => 'Surgical oncology', 'ENT' => 'ENT', 'ORTHO' => 'Orthopaedics', 'NEURO' => 'Neurosurgery',
+                'CTVS' => 'CTVS', 'RADIOLOGY' => 'Radiology & interventional radiology', 'ANAESTHESIA' => 'Anaesthesia',
+                'PAED_SURGERY' => 'Paediatric surgery', 'EMERGENCY' => 'Emergency', self::OTHER => 'Other clinical',
+            ],
+            self::AccountTag => ['KEY' => 'Key account', 'TENDER' => 'Tender', 'CONSUMABLES' => 'Consumables'],
+            self::ProductCategory, self::ColdCallReason, self::CallOutcome,
             self::ClosureReason, self::Competitor, self::EquipmentStatus => [],
         };
     }
