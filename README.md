@@ -51,6 +51,20 @@ php artisan crm:import-territory territory.csv
 php artisan crm:import-territory territory.csv --apply
 ```
 
+## Items and discount bands (until SAP is connected)
+
+Quotations price items from the CRM's copy of SAP items (MRP, MSP, cost). Until the SAP sync fills it, load a CSV with the columns `item_code, name, part_number, principal, product, mrp, msp, cost, ultrasound`. `database/sample/items.csv` has made-up prices for testing only.
+
+```bash
+php artisan crm:import-items items.csv --apply
+```
+
+Set each principal's discount bands (Richard Wolf's come from the spec). Example: up to 12% the Sales Exec, up to 25% the RM, above that Sales Support.
+
+```bash
+php artisan crm:set-discount-bands EMS --band=12:none --band=25:RM --band=:SUPPORT
+```
+
 ## First users
 
 Until the Admin screens exist, create users on the server. Create the reporting line from the top: the NSM, then the RMs, then their Sales Execs.

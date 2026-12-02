@@ -7,6 +7,7 @@ use App\Domain\Leads\LeadStatus;
 use App\Domain\Lookups\LookupList;
 use App\Domain\Opportunities\Stage;
 use App\Domain\Opportunities\StageGate;
+use App\Domain\Quotations\QuoteCategory;
 use App\Models\Account;
 use App\Models\Doctor;
 use App\Models\Lead;
@@ -14,6 +15,7 @@ use App\Models\Lookup;
 use App\Models\Opportunity;
 use App\Models\OpportunityHistory;
 use App\Models\Principal;
+use App\Models\QuoteVersion;
 use App\Models\User;
 use App\Services\Opportunities;
 use Illuminate\Database\Eloquent\Builder;
@@ -213,6 +215,14 @@ class OpportunityController extends Controller
                 'competitors' => Lookup::options(LookupList::Competitor),
             ],
             'canEdit' => $mayWork && $o->stage->isOpen(),
+            'quotes' => QuoteVersion::where('opportunity_id', $o->id)->orderByDesc('version')->get()
+                ->map(fn ($v) => ['id' => $v->id, 'label' => "{$v->quote_no} v{$v->version}", 'category' => $v->categoryLabel(),
+                    'status' => $v->statusLabel(), 'value' => (float) $v->total_net, 'route' => $v->route_summary]),
+            'newQuoteCategories' => $mayWork && $o->stage->isOpen()
+                && ! QuoteVersion::where('opportunity_id', $o->id)->where('status', 'DRAFT')->exists()
+                ? array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], QuoteCategory::allowedNext(
+                    QuoteVersion::where('opportunity_id', $o->id)->where('category', 'DQ')->whereIn('status', ['APPROVED', 'ISSUED', 'ACCEPTED'])->exists()))
+                : [],
         ]);
     }
 

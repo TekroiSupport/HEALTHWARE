@@ -9,6 +9,7 @@ use App\Http\Controllers\LeadController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotYetPostedController;
 use App\Http\Controllers\OpportunityController;
+use App\Http\Controllers\QuoteController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -79,6 +80,15 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::get('/opportunities/{opportunity}/edit', [OpportunityController::class, 'edit'])->whereNumber('opportunity')->name('opportunities.edit');
         Route::put('/opportunities/{opportunity}', [OpportunityController::class, 'update'])->whereNumber('opportunity')->name('opportunities.update');
         Route::post('/opportunities/{opportunity}/move', [OpportunityController::class, 'move'])->whereNumber('opportunity')->name('opportunities.move');
+    });
+
+    // Quotations (docs/SPEC.md section 9)
+    Route::get('/quotations', [QuoteController::class, 'index'])->name('quotations.index');
+    Route::get('/quotations/{version}', [QuoteController::class, 'show'])->whereNumber('version')->name('quotations.show');
+    Route::get('/quotations/{version}/items', [QuoteController::class, 'items'])->whereNumber('version')->name('quotations.items');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/opportunities/{opportunity}/quotations', [QuoteController::class, 'store'])->whereNumber('opportunity')->name('quotations.store');
+        Route::put('/quotations/{version}', [QuoteController::class, 'update'])->whereNumber('version')->name('quotations.update');
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)
