@@ -16,6 +16,9 @@
     --color-brand-ink: #ffffff;
     --color-chip: #e6f1ee;
     --color-bad: #b42318;
+    /* waiting or booked: amber, as the prototype's demo screens */
+    --color-warn: #8a5a00;
+    --color-warn-soft: #fdf0d5;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -28,5 +31,7 @@
         --color-brand: #2fa58f;
         --color-brand-ink: #08201b;
         --color-chip: #1f3530;
+        --color-warn: #f3c56b;
+        --color-warn-soft: #3a2e14;
     }
 }

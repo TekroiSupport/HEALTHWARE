@@ -13,6 +13,8 @@ const props = defineProps({
     quotes: { type: Array, default: () => [] },
     newQuoteCategories: { type: Array, default: () => [] },
     activities: { type: Object, required: true },
+    demos: { type: Array, default: () => [] },
+    canRequestDemo: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -162,6 +164,25 @@ function submit() {
                             <p class="text-muted">{{ q.route }}</p>
                         </div>
                         <div class="text-right"><p class="font-medium">{{ money(q.value) }}</p><p class="text-muted">{{ q.status }}</p></div>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="rounded-xl border border-line bg-card">
+                <div class="flex items-center justify-between border-b border-line px-4 py-3">
+                    <h2 class="font-semibold">Demos</h2>
+                    <Link v-if="canRequestDemo" :href="`/opportunities/${o.id}/demos/new`" class="text-sm font-medium text-brand underline">+ Request demo</Link>
+                </div>
+                <p v-if="demos.length === 0" class="p-4 text-muted">No demos yet. An approved demo lets the opportunity enter stage B.</p>
+                <ul v-else class="divide-y divide-line">
+                    <li v-for="d in demos" :key="d.id">
+                        <Link :href="`/demos/${d.id}`" class="flex flex-wrap items-start justify-between gap-2 p-4 text-sm hover:bg-bg">
+                            <div>
+                                <p class="font-medium">{{ d.no }} · {{ d.unit }}</p>
+                                <p class="text-muted">{{ d.dates }}<template v-if="d.engineer"> · engineer {{ d.engineer }}</template></p>
+                            </div>
+                            <span class="rounded-full bg-chip px-2 py-0.5 text-xs">{{ d.statusLabel }}</span>
+                        </Link>
                     </li>
                 </ul>
             </section>

@@ -6,6 +6,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
+use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
@@ -111,6 +112,20 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)
+    // Demos (section 11)
+    Route::get('/demos', [DemoController::class, 'index'])->name('demos.index');
+    Route::get('/clinical/demos', [DemoController::class, 'index'])->name('clinical-demos.index');
+    Route::get('/demos/{demo}', [DemoController::class, 'show'])->whereNumber('demo')->name('demos.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::get('/opportunities/{opportunity}/demos/new', [DemoController::class, 'create'])->whereNumber('opportunity')->name('demos.create');
+        Route::post('/opportunities/{opportunity}/demos', [DemoController::class, 'store'])->whereNumber('opportunity')->name('demos.store');
+        Route::post('/demos/{demo}/approve', [DemoController::class, 'approve'])->whereNumber('demo')->name('demos.approve');
+        Route::post('/demos/{demo}/reject', [DemoController::class, 'reject'])->whereNumber('demo')->name('demos.reject');
+        Route::post('/demos/{demo}/cancel', [DemoController::class, 'cancel'])->whereNumber('demo')->name('demos.cancel');
+        Route::post('/demos/{demo}/extend', [DemoController::class, 'extend'])->whereNumber('demo')->name('demos.extend');
+        Route::post('/demos/{demo}/extension', [DemoController::class, 'decideExtension'])->whereNumber('demo')->name('demos.extension');
+    });
+
     Route::get('/not-yet-posted', [NotYetPostedController::class, 'index'])->name('not-yet-posted.index');
     Route::post('/not-yet-posted/{item}/repost', [NotYetPostedController::class, 'repost'])->name('not-yet-posted.repost');
 

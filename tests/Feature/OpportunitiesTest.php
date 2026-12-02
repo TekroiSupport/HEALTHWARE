@@ -159,7 +159,7 @@ class OpportunitiesTest extends TestCase
 
         $this->as($this->execHyd)->get("/opportunities/{$o->id}")->assertInertia(fn (Assert $p) => $p
             ->where('moves.0.stage', 'B')
-            ->where('moves.0.missing', ['Approved demo booking linked (arrives with the Demos module)'])
+            ->where('moves.0.missing', ['Approved demo booking linked'])
             ->where('moves.1.stage', 'C')
             ->where('moves.2.stage', 'E')
             ->where('moves.2.missing', []));
