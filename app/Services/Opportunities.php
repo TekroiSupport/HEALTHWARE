@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Domain\Demos\DemoFlow;
 use App\Domain\Leads\LeadStatus;
 use App\Domain\Opportunities\Stage;
 use App\Domain\Opportunities\StageGate;
+use App\Models\Demo;
 use App\Models\Lead;
 use App\Models\Opportunity;
 use App\Models\User;
@@ -34,7 +36,7 @@ final class Opportunities
             'bomLines' => $o->lines->filter(fn ($l) => (float) $l->quantity > 0)->count(),
             'value' => (float) $o->expected_value,
             'closeDate' => $o->expected_close_on !== null,
-            'approvedDemo' => false,
+            'approvedDemo' => Demo::where('opportunity_id', $o->id)->whereIn('status', DemoFlow::APPROVED_OR_LATER)->exists(),
             ...QuoteApprovals::stageFacts($o),
             'forecastStatusAll' => false,
             'customerPo' => false,

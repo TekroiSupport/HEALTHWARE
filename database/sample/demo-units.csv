@@ -1,0 +1,5 @@
+serial,item_code,model,principal,ultrasound,region,warehouse,location,condition,active,cost_per_demo
+US-1001,BK-5000,BK bk5000,BK,,South,DEMO-S,Hyderabad warehouse,GOOD,yes,27000
+US-1002,BK-5000,BK bk5000,BK,,South,DEMO-S,Hyderabad warehouse,GOOD,yes,27000
+US-1004,BK-5000,BK bk5000,BK,,West,DEMO-W,Pune warehouse,GOOD,yes,26000
+RW-2001,RW-4K,Richard Wolf ENDOCAM Logic 4K,RW,no,South,DEMO-S,Hyderabad warehouse,GOOD,yes,18000

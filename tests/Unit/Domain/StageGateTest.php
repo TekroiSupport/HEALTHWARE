@@ -67,7 +67,7 @@ class StageGateTest extends TestCase
 
     public function test_demo_quotation_negotiation_and_order_gates(): void
     {
-        $this->assertSame(['Approved demo booking linked (arrives with the Demos module)'], StageGate::missing(Stage::B, self::A_COMPLETE));
+        $this->assertSame(['Approved demo booking linked'], StageGate::missing(Stage::B, self::A_COMPLETE));
         $this->assertSame([], StageGate::missing(Stage::B, ['approvedDemo' => true] + self::A_COMPLETE));
 
         $this->assertCount(1, StageGate::missing(Stage::C, self::A_COMPLETE));

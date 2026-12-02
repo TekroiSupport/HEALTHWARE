@@ -66,7 +66,7 @@ final class StageGate
 
         switch ($target) {
             case Stage::B:
-                $need((bool) ($f['approvedDemo'] ?? false), 'Approved demo booking linked (arrives with the Demos module)');
+                $need((bool) ($f['approvedDemo'] ?? false), 'Approved demo booking linked');
                 break;
 
             case Stage::C:

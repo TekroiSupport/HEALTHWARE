@@ -3,9 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Domain\Activities\ActivityRules;
+use App\Domain\Demos\DemoFlow;
 use App\Domain\Identity\Role;
 use App\Domain\Leads\LeadStatus;
 use App\Domain\Quotations\QuoteWorkflow;
+use App\Models\Demo;
 use App\Models\Lead;
 use App\Models\QuoteVersion;
 use App\Models\User;
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\Notification;
  * - A lead assigned 24 hours ago that its Sales Exec has not acted on: their RM is told.
  * - A quotation waiting 24 hours at one approval step: the NSM is told (or, when it
  *   waits for the NSM, the NSM is reminded).
+ * - A demo request or extension waiting 24 hours for the Demo Approver: the NSM is told.
  */
 class SendEscalations extends Command
 {
@@ -33,7 +36,8 @@ class SendEscalations extends Command
     {
         $leads = $this->leads();
         $quotes = $this->quotes();
-        $this->info("Escalated {$leads} lead(s) and {$quotes} quotation(s).");
+        $demos = $this->demos();
+        $this->info("Escalated {$leads} lead(s), {$quotes} quotation(s) and {$demos} demo request(s).");
 
         return self::SUCCESS;
     }
@@ -83,6 +87,31 @@ class SendEscalations extends Command
                     "Waiting over 24 h: {$v->quote_no} v{$v->version}",
                     "{$v->opportunity->account->name} · {$v->statusLabel()} since ".$since->diffForHumans(),
                     "/quotations/{$v->id}",
+                ));
+                $count++;
+            });
+
+        return $count;
+    }
+
+    private function demos(): int
+    {
+        $count = 0;
+        Demo::whereNotNull('waiting_since')
+            ->whereNull('escalated_at')
+            ->where('waiting_since', '<=', now()->subHours(self::HOURS))
+            ->whereIn('status', DemoFlow::HOLDING)
+            ->with(['account:id,name', 'unit:id,serial,model'])
+            ->limit(500)->get()
+            ->each(function (Demo $d) use (&$count) {
+                if (Demo::whereKey($d->id)->whereNull('escalated_at')->update(['escalated_at' => now()]) !== 1) {
+                    return;
+                }
+                $nsms = User::where('company', $d->company)->where('role', Role::Nsm->value)->where('active', true)->get();
+                Notification::send($nsms, new Escalation(
+                    "Waiting over 24 h: demo {$d->demo_no}".($d->extension_to ? ' extension' : ''),
+                    "{$d->account->name} · {$d->unit->model} {$d->unit->serial} · waiting for the Demo Approver since ".$d->waiting_since->diffForHumans(),
+                    "/demos/{$d->id}",
                 ));
                 $count++;
             });

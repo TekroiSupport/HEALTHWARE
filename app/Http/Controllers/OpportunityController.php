@@ -179,6 +179,8 @@ class OpportunityController extends Controller
 
         return Inertia::render('Opportunities/Show', [
             'activities' => ActivityController::panel($request->user(), 'opportunity_id', $o->id),
+            'demos' => DemoController::forOpportunity($user, $o->id),
+            'canRequestDemo' => $mayWork && $o->stage->isOpen(),
             'opportunity' => [
                 'id' => $o->id,
                 'title' => $o->title,
