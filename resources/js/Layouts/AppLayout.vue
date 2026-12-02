@@ -34,18 +34,18 @@ function href(item) {
                 </svg>
             </button>
             <span class="font-semibold text-brand">{{ company }}</span>
-            <span class="text-sm text-muted">CRM</span>
+            <span class="hidden text-sm text-muted sm:inline">CRM</span>
             <div class="ml-auto flex items-center gap-3 text-sm">
                 <Link
                     v-if="unposted && Number(unposted.total) > 0"
                     href="/not-yet-posted"
-                    class="rounded-full px-3 py-1 font-medium"
+                    class="rounded-full px-3 py-1 font-medium whitespace-nowrap"
                     :class="Number(unposted.failed) > 0 ? 'bg-bad text-white' : 'bg-chip'"
                 >
                     {{ Number(unposted.failed) > 0 ? `${unposted.failed} failed` : `${unposted.total} not yet posted` }}
                 </Link>
                 <span v-if="user" class="hidden text-muted sm:inline">{{ user.name }} · {{ user.roleLabel }}</span>
-                <Link v-if="user" href="/logout" method="post" as="button" class="rounded-md px-2 py-1 text-muted underline">
+                <Link v-if="user" href="/logout" method="post" as="button" class="rounded-md px-2 py-1 whitespace-nowrap text-muted underline">
                     Sign out
                 </Link>
             </div>

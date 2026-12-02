@@ -2,6 +2,7 @@
 
 use App\Domain\Identity\Navigation;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\DoctorController;
@@ -86,9 +87,14 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
     Route::get('/quotations', [QuoteController::class, 'index'])->name('quotations.index');
     Route::get('/quotations/{version}', [QuoteController::class, 'show'])->whereNumber('version')->name('quotations.show');
     Route::get('/quotations/{version}/items', [QuoteController::class, 'items'])->whereNumber('version')->name('quotations.items');
+    Route::get('/quotations/{version}/print', [QuoteController::class, 'print'])->whereNumber('version')->name('quotations.print');
+    Route::get('/approvals', [ApprovalController::class, 'index'])->name('approvals.index');
     Route::middleware('sales.write')->group(function () {
         Route::post('/opportunities/{opportunity}/quotations', [QuoteController::class, 'store'])->whereNumber('opportunity')->name('quotations.store');
         Route::put('/quotations/{version}', [QuoteController::class, 'update'])->whereNumber('version')->name('quotations.update');
+        Route::post('/quotations/{version}/submit', [QuoteController::class, 'submit'])->whereNumber('version')->name('quotations.submit');
+        Route::post('/quotations/{version}/issue', [QuoteController::class, 'issue'])->whereNumber('version')->name('quotations.issue');
+        Route::post('/approvals/{version}', [ApprovalController::class, 'decide'])->whereNumber('version')->name('approvals.decide');
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)

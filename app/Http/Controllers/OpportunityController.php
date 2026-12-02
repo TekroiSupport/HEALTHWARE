@@ -219,7 +219,7 @@ class OpportunityController extends Controller
                 ->map(fn ($v) => ['id' => $v->id, 'label' => "{$v->quote_no} v{$v->version}", 'category' => $v->categoryLabel(),
                     'status' => $v->statusLabel(), 'value' => (float) $v->total_net, 'route' => $v->route_summary]),
             'newQuoteCategories' => $mayWork && $o->stage->isOpen()
-                && ! QuoteVersion::where('opportunity_id', $o->id)->where('status', 'DRAFT')->exists()
+                && ! QuoteVersion::where('opportunity_id', $o->id)->whereIn('status', ['DRAFT', 'SENT_BACK', 'PENDING'])->exists()
                 ? array_map(fn ($c) => ['value' => $c->value, 'label' => $c->label()], QuoteCategory::allowedNext(
                     QuoteVersion::where('opportunity_id', $o->id)->where('category', 'DQ')->whereIn('status', ['APPROVED', 'ISSUED', 'ACCEPTED'])->exists()))
                 : [],

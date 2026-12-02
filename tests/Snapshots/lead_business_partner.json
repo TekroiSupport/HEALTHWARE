@@ -1,0 +1,19 @@
+{
+    "CardName": "Sunrise Multispeciality Hospital",
+    "CardType": "cLid",
+    "Phone1": "040 2345 6789",
+    "EmailAddress": "purchase@sunrise.example",
+    "U_REGION": "South",
+    "U_CLUSTER": "Hyderabad",
+    "BPAddresses": [
+        {
+            "AddressName": "Bill to",
+            "AddressType": "bo_BillTo",
+            "Street": "Road No. 1",
+            "Block": "Banjara Hills",
+            "City": "Hyderabad",
+            "ZipCode": "500034",
+            "Country": "IN"
+        }
+    ]
+}

@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Domain\Leads\LeadFlow;
 use App\Domain\Quotations\LinePrice;
 use App\Domain\Quotations\QuoteCategory;
+use App\Domain\Quotations\QuoteWorkflow;
 use App\Models\Opportunity;
 use App\Models\QuoteLine;
 use App\Models\QuoteVersion;
 use App\Models\SapItem;
 use App\Models\User;
+use App\Services\QuoteApprovals;
 use App\Services\Quotes;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +32,10 @@ class QuoteController extends Controller
 
     private const FILTERS = ['all', 'draft', 'pi', 'budgetary'];
 
-    public function __construct(private readonly Quotes $quotes) {}
+    public function __construct(
+        private readonly Quotes $quotes,
+        private readonly QuoteApprovals $approvals,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -77,7 +83,7 @@ class QuoteController extends Controller
     public function show(Request $request, int $version): Response
     {
         $user = $request->user();
-        $v = $this->visible($request, $version)->load(['lines', 'opportunity.account:id,name', 'opportunity.principal.bands', 'creator:id,name']);
+        $v = $this->visible($request, $version)->load(['lines', 'opportunity.account:id,name', 'opportunity.principal.bands', 'creator:id,name', 'approvals.by:id,name']);
         $seesMsp = $user->role->seesMsp();
         $seesMargin = $user->role->seesMargin();
 
@@ -127,7 +133,25 @@ class QuoteController extends Controller
             ],
             'seesMsp' => $seesMsp,
             'seesMargin' => $seesMargin,
-            'canEdit' => $v->status === QuoteVersion::DRAFT && $this->mayWork($user, $v->opportunity),
+            'canEdit' => QuoteWorkflow::editable($v->status) && $this->mayWork($user, $v->opportunity),
+            'canSubmit' => QuoteWorkflow::editable($v->status) && $this->mayWork($user, $v->opportunity),
+            'canIssue' => $v->status === QuoteWorkflow::APPROVED && $this->mayWork($user, $v->opportunity),
+            'canDecide' => $this->approvals->mayDecide($user, $v),
+            'history' => $v->approvals->sortByDesc('id')->values()->map(fn ($a) => [
+                'at' => $a->created_at->format('d M Y, H:i'),
+                'by' => $a->by?->name ?? '—',
+                'text' => match ($a->action) {
+                    'submitted' => 'Submitted for approval',
+                    'approve' => "Approved ({$a->step_role})",
+                    'reject' => "Rejected ({$a->step_role})",
+                    'send_back' => "Sent back ({$a->step_role})",
+                    'forward' => 'Forwarded to the NSM',
+                    'issued' => 'Issued',
+                    default => $a->action,
+                },
+                'remarks' => $a->remarks,
+            ]),
+            'validUntil' => $v->valid_until?->format('d M Y'),
             'rmMspLimit' => (float) config('crm.rm_msp_limit_percent'),
         ]);
     }
@@ -149,6 +173,40 @@ class QuoteController extends Controller
         $this->quotes->saveLines($v, $data['lines'], $data['remarks'] ?? null);
 
         return back()->with('status', 'Saved. Prices and approval route recalculated.');
+    }
+
+    public function submit(Request $request, int $version): RedirectResponse
+    {
+        $v = $this->visible($request, $version)->load('opportunity');
+        abort_unless($this->mayWork($request->user(), $v->opportunity), 403);
+
+        $this->approvals->submit($request->user(), $v);
+        $v->refresh();
+
+        return back()->with('status', $v->status === QuoteWorkflow::APPROVED
+            ? 'No approval needed: the quotation is approved. You can issue it.'
+            : "Submitted. It is now {$v->statusLabel()}; you will be told when it is decided.");
+    }
+
+    public function issue(Request $request, int $version): RedirectResponse
+    {
+        $v = $this->visible($request, $version)->load('opportunity.account');
+        abort_unless($this->mayWork($request->user(), $v->opportunity), 403);
+
+        $this->approvals->issue($request->user(), $v);
+
+        return back()->with('status', 'Issued. It is on its way to SAP; print it from here.');
+    }
+
+    /**
+     * The printed quotation: MRP, discount and net only, never MSP or cost (section 9.5).
+     * Anything not issued carries a "Not valid" watermark.
+     */
+    public function print(Request $request, int $version): View
+    {
+        $v = $this->visible($request, $version)->load(['lines', 'opportunity.account', 'opportunity.principal', 'creator:id,name,email,mobile']);
+
+        return view('quotations.print', ['v' => $v, 'valid' => $v->status === QuoteWorkflow::ISSUED]);
     }
 
     /**
