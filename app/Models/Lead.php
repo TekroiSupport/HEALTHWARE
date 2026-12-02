@@ -52,6 +52,14 @@ class Lead extends Model
     }
 
     /**
+     * @return BelongsTo<Opportunity, $this>
+     */
+    public function opportunity(): BelongsTo
+    {
+        return $this->belongsTo(Opportunity::class);
+    }
+
+    /**
      * @return HasMany<LeadHistory, $this>
      */
     public function history(): HasMany

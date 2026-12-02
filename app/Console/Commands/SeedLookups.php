@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Lookup;
+use App\Models\Principal;
 use Illuminate\Console\Command;
 
 /**
@@ -14,11 +15,11 @@ class SeedLookups extends Command
 {
     protected $signature = 'crm:seed-lookups';
 
-    protected $description = 'Add any missing dropdown values from the spec';
+    protected $description = 'Add any missing dropdown values and principals from the spec';
 
     public function handle(): int
     {
-        $added = Lookup::seedDefaults();
+        $added = Lookup::seedDefaults() + Principal::seedDefaults();
         $this->info($added === 0 ? 'All dropdown values are already present.' : "Added {$added} dropdown values.");
 
         return self::SUCCESS;

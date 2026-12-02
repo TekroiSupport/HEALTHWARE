@@ -9,6 +9,7 @@ use App\Domain\Territory\ClusterResolver;
 use App\Models\Account;
 use App\Models\Cluster;
 use App\Models\Lookup;
+use App\Models\Opportunity;
 use App\Models\User;
 use App\Services\Territory;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,6 +75,12 @@ class AccountController extends Controller
     {
         return Inertia::render('Accounts/Form', [
             'account' => null,
+            // from "create the account first" on a lead
+            'prefill' => array_filter([
+                'name' => mb_substr((string) $request->query('name', ''), 0, 150),
+                'city' => mb_substr((string) $request->query('city', ''), 0, 80),
+                'pin' => ClusterResolver::normalisePin((string) $request->query('pin', '')),
+            ]),
             'options' => $this->options($request->user()),
             'canChangeCluster' => true,
             'duplicates' => $request->session()->get('duplicates', []),
@@ -121,6 +128,11 @@ class AccountController extends Controller
     public function show(Request $request, int $account): Response
     {
         $a = $this->visible($request, $account)->load(['cluster.region:id,name', 'owner:id,name', 'departments', 'doctors.consents']);
+        $opportunities = Opportunity::query()->visibleTo($request->user())->where('account_id', $a->id)
+            ->with(['principal:id,name', 'owner:id,name'])->orderByDesc('created_at')->limit(50)->get()
+            ->map(fn ($o) => ['id' => $o->id, 'title' => $o->title, 'stage' => $o->stage->value, 'stageLabel' => $o->stage->label(),
+                'value' => (float) $o->expected_value, 'principal' => $o->principal->name, 'owner' => $o->owner?->name,
+                'closeOn' => $o->expected_close_on->format('M Y')]);
         $labels = $this->labels();
 
         return Inertia::render('Accounts/Show', [
@@ -169,6 +181,7 @@ class AccountController extends Controller
                     'email' => $consent['email']['granted'],
                 ];
             }),
+            'opportunities' => $opportunities,
             'specialties' => Lookup::options(LookupList::Specialty),
             'kolLevels' => Lookup::options(LookupList::KolLevel),
             'existingDoctor' => $request->session()->get('existingDoctor'),

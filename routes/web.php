@@ -8,6 +8,7 @@ use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotYetPostedController;
+use App\Http\Controllers\OpportunityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -67,6 +68,17 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::put('/doctors/{doctor}', [DoctorController::class, 'update'])->whereNumber('doctor')->name('doctors.update');
         Route::post('/doctors/{doctor}/primary/{account}', [DoctorController::class, 'makePrimary'])->whereNumber(['doctor', 'account'])->name('doctors.primary');
         Route::post('/doctors/{doctor}/consents', [DoctorController::class, 'recordConsent'])->whereNumber('doctor')->name('doctors.consents.store');
+    });
+
+    // Opportunities, stages A to F (docs/SPEC.md sections 7.3 and 7.5)
+    Route::get('/opportunities', [OpportunityController::class, 'index'])->name('opportunities.index');
+    Route::get('/opportunities/{opportunity}', [OpportunityController::class, 'show'])->whereNumber('opportunity')->name('opportunities.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::get('/opportunities/new', [OpportunityController::class, 'create'])->name('opportunities.create');
+        Route::post('/opportunities', [OpportunityController::class, 'store'])->name('opportunities.store');
+        Route::get('/opportunities/{opportunity}/edit', [OpportunityController::class, 'edit'])->whereNumber('opportunity')->name('opportunities.edit');
+        Route::put('/opportunities/{opportunity}', [OpportunityController::class, 'update'])->whereNumber('opportunity')->name('opportunities.update');
+        Route::post('/opportunities/{opportunity}/move', [OpportunityController::class, 'move'])->whereNumber('opportunity')->name('opportunities.move');
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)

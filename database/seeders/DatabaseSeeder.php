@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Lookup;
+use App\Models\Principal;
 use Illuminate\Database\Seeder;
 
 /**
@@ -14,5 +15,6 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         Lookup::seedDefaults();
+        Principal::seedDefaults();
     }
 }

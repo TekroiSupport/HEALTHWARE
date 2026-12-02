@@ -169,6 +169,7 @@ class LeadController extends Controller
                 'coldCallReason' => $labels['cold'][$l->cold_call_reason] ?? null,
                 'closureReason' => $labels['closure'][$l->closure_reason] ?? null,
                 'profileComplete' => $l->profileComplete(),
+                'opportunityId' => $l->opportunity_id,
                 'history' => $l->history->sortByDesc('id')->values()->map(fn (LeadHistory $h) => [
                     'at' => $h->created_at->format('d M Y, H:i'),
                     'by' => $h->by?->name ?? 'System',

@@ -3,10 +3,12 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import ConsentBadges from '../../Components/ConsentBadges.vue';
 import Field from '../../Components/Field.vue';
+import { money } from '../../money.js';
 
 const props = defineProps({
     account: { type: Object, required: true },
     doctors: { type: Array, required: true },
+    opportunities: { type: Array, default: () => [] },
     specialties: { type: Array, required: true },
     kolLevels: { type: Array, required: true },
     existingDoctor: { type: Object, default: null },
@@ -26,7 +28,6 @@ const tabs = [
 ];
 const comesWith = {
     installed: 'the installed-base module (equipment cards from SAP)',
-    opportunities: 'the Opportunities module',
     activity: 'the Activities module',
     financials: 'the SAP connection (orders, invoices, receivables and ageing, read-only)',
     service: 'the service integration',
@@ -189,6 +190,26 @@ const facts = computed(() => [
                     <div class="mt-1"><ConsentBadges :whatsapp="d.whatsapp" :email="d.email" /></div>
                 </div>
                 <button v-if="canEdit" type="button" class="text-sm text-muted underline" @click="unlinkDoctor(d)">Remove from account</button>
+            </li>
+        </ul>
+    </section>
+
+    <section v-else-if="tab === 'opportunities'" class="mt-6 rounded-xl border border-line bg-card">
+        <div class="flex items-center justify-between border-b border-line px-4 py-3">
+            <h2 class="font-semibold">Opportunities</h2>
+            <Link v-if="canEdit" :href="`/opportunities/new?account=${account.id}`" class="text-sm font-medium text-brand underline">+ New opportunity</Link>
+        </div>
+        <p v-if="opportunities.length === 0" class="p-4 text-muted">No opportunities yet.</p>
+        <ul v-else class="divide-y divide-line">
+            <li v-for="o in opportunities" :key="o.id" class="flex flex-wrap items-start justify-between gap-2 p-4">
+                <div>
+                    <Link :href="`/opportunities/${o.id}`" class="font-medium hover:text-brand">{{ o.title }}</Link>
+                    <p class="text-sm text-muted">{{ o.principal }} · close {{ o.closeOn }} · {{ o.owner ?? '—' }}</p>
+                </div>
+                <div class="text-right">
+                    <p class="font-medium">{{ money(o.value) }}</p>
+                    <span class="rounded-full bg-chip px-2 py-0.5 text-xs">{{ o.stage }} · {{ o.stageLabel }}</span>
+                </div>
             </li>
         </ul>
     </section>
