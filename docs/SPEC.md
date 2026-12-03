@@ -399,13 +399,23 @@ As built (part 2b):
   - for a dealer sale, the end user as the card's direct customer (SAP fills in the buyer, which for a dealer sale is the dealer), when the end user is a SAP business partner.
 - **Trace search** (menu "Serial traceability") finds orders by dealer, end user or organisation, dealer PO, end-user PO, order (DO- reference or SAP order number), item or part number, serial (in SAP) or installation report (IR- reference). Each result shows the chain Opportunity → Quotation → Dealer PO → End-user PO → Order, then each unit with its delivery, end user, dealer price, end-user price and installation. Results are limited to the user's scope. A serial that came on no CRM order is shown to national roles only.
 
-As built (part 3a, the dealer portal; secondary sales, leads to Healthware and service requests follow in 3b; library with the Library module):
+As built (part 3a, the dealer portal; library with the Library module):
 
 - **Kept in the portal.** A dealer user reaches only the portal's screens and its own orders. Every other screen of the CRM is refused (HTTP 403), not merely shown empty. Home takes a dealer to the portal.
 - **Dealer home**: counts of its orders (waiting for approval, returned, on credit hold, ordered), recent orders with their status and SAP order number, and quick actions. It also shows its account with Healthware read live from SAP: outstanding, overdue and open invoices with days overdue.
 - **Price list**: MRP and the dealer's own price, read from its SAP price list only when that list is one HWPL names as a dealer price list [D27]. MSP, cost and every other list never reach a dealer.
 - **Orders & end-user POs**: the dealer order and end-user PO screens of part 2a, limited to the dealer. A dealer's order is always for itself, priced from its SAP dealer price list; it cannot type a price, and an item with no dealer price cannot be ordered. It is approved by its RM. A dealer records its end users' POs and links them to its orders.
 - **Serial traceability**: its own orders only. It gives delivered serials to its end users but does not record installations, and it never sees Healthware's opportunity or quotation behind an order.
+
+As built (part 3b):
+
+- **Leads to Healthware** (portal): the doctor, mobile, specialty, hospital, city, PIN, product interest and requirement. The lead becomes an ordinary CRM lead from the "Dealer" source, routed by PIN or city to its cluster, where the RM assigns it (section 7.1). Leads show which dealer referred them.
+  - A contact Healthware already has is refused without saying whose it is.
+  - The dealer sees its leads with a plain status ("With Healthware", the lead status, "Opportunity opened") and the Healthware owner, never Healthware's notes.
+  - The referral payment in the prototype waits for HWPL's policy, like incentives [D13].
+- **Secondary sales** (portal): hospital, city, item, quantity, value, date and, for a serial-tracked item, its serial. The serial must be one SAP delivered to this dealer, it is reported one unit at a time, and only once; a rejected report frees the unit for a corrected one. The RM over the dealer, the NSM or Sales Support verifies, or rejects with remarks the dealer sees.
+- **Service requests** (portal): one of the dealer's units (its serials in SAP) or another item, the hospital and the issue. Healthware (the RM over the dealer, the NSM, Sales Support) assigns a person and moves it Open → In progress → Resolved, saying what was done; the dealer closes it, or reopens it saying what is still wrong. The response time is `CRM_SERVICE_RESPONSE_HOURS` (72), and an open request past it is flagged. Every step is kept.
+- Healthware reaches dealers' secondary sales and service requests from the Dealer orders screen.
 
 ## 13. Order to cash (in SAP)
 

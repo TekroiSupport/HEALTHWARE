@@ -61,6 +61,21 @@ class SapSerials
     }
 
     /**
+     * The units SAP delivered to a business partner (a dealer), newest first.
+     *
+     * @return list<array{card: int, order: int, item: string, name: string, serial: string, deliveryNo: int, delivered: string, installed: bool, customer: string, directCustomer: string|null}>
+     */
+    public function forCustomer(string $cardCode): array
+    {
+        $rows = DB::connection('sap')->select(
+            'SELECT TOP 300 '.self::COLUMNS.', 0 AS BaseEntry FROM OINS I WITH (NOLOCK) WHERE I.customer = ? ORDER BY I.insID DESC',
+            [$cardCode],
+        );
+
+        return array_map(fn ($r) => self::row($r, 0), $rows);
+    }
+
+    /**
      * "ab%" for LIKE, with LIKE's own wildcards in the text taken literally.
      */
     private static function prefix(string $text): string

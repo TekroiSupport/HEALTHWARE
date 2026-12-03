@@ -17,6 +17,7 @@ use App\Models\LeadHistory;
 use App\Models\LeadTransfer;
 use App\Models\Lookup;
 use App\Models\Region;
+use App\Models\SapPartner;
 use App\Models\User;
 use App\Services\Leads;
 use App\Services\Territory;
@@ -176,6 +177,8 @@ class LeadController extends Controller
                 'cluster' => $l->cluster?->name ?? 'waiting for Sales Ops',
                 'interest' => $labels['product'][$l->product_interest] ?? $l->product_interest,
                 'source' => $labels['source'][$l->source] ?? $l->source,
+                // the dealer that passed the lead on (section 12)
+                'referredBy' => $l->referred_by_dealer === null ? null : (SapPartner::whereKey($l->referred_by_dealer)->value('name') ?? $l->referred_by_dealer),
                 'requirement' => $l->requirement,
                 'remarks' => $l->remarks,
                 'status' => $l->status->value,
