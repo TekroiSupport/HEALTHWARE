@@ -336,7 +336,9 @@ Escalation timings are proposals [decision D8]; they live in the approval matrix
 - The Sales Exec sets a **forecast status per line**: Expected, Likely, Not expected, Deferred, Cancelled.
 - **Commit** = Expected + Likely. **Best case** = Commit + Not expected. Deferred and Cancelled are excluded. RM may override a line's status, with the override logged.
 - **Principal Order Forecast:** by principal, item and month, quantity and value; Own, Team and National views. Purchase sees it netted against available stock (`OITW`) and open principal POs (`OPOR`) to give the quantity to order.
-- The forecast is **snapshotted and locked on the 1st of each month** for forecast vs actual.
+- The forecast is **snapshotted and locked on the 1st of each month** for forecast vs actual (`crm:forecast-snapshot`, 00:15 on the 1st).
+- A line's status is kept per opportunity and item, so it carries over when a newer version of the document is issued.
+- Netting (checked in HWPL's SAP): free stock = on hand − committed in the sales warehouses `STK-WH` and `HO - HYD` (`CRM_STOCK_WAREHOUSES`; demo, buy-back, FOC, defective and scrap stock never counts). Free stock can be below 0 when sales orders exceed stock; that shortfall is demand too, often already covered by an open principal PO. To order = commit − free stock − open principal PO quantity, never below 0.
 
 ## 11. Demos
 

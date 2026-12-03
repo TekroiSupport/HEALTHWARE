@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DoctorController;
+use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\NotificationController;
@@ -113,6 +114,10 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)
+    // Forecast for principal POs (section 10)
+    Route::get('/forecast', [ForecastController::class, 'index'])->name('forecast.index');
+    Route::post('/forecast/status', [ForecastController::class, 'setStatus'])->middleware('sales.write')->name('forecast.status');
+
     // Demos (section 11)
     Route::get('/demos', [DemoController::class, 'index'])->name('demos.index');
     Route::get('/clinical/demos', [DemoController::class, 'index'])->name('clinical-demos.index');

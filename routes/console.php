@@ -17,3 +17,6 @@ Schedule::command('crm:send-escalations')->hourly()->withoutOverlapping();
 Schedule::command('crm:sync-items')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('crm:sync-sales-employees')->hourly()->withoutOverlapping();
 Schedule::command('crm:sync-partners')->everyFiveMinutes()->withoutOverlapping();
+
+// the forecast is frozen when each month begins (section 10)
+Schedule::command('crm:forecast-snapshot')->monthlyOn(1, '00:15')->timezone(config('app.timezone'))->withoutOverlapping();

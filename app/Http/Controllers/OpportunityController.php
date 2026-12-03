@@ -181,6 +181,7 @@ class OpportunityController extends Controller
             'activities' => ActivityController::panel($request->user(), 'opportunity_id', $o->id),
             'demos' => DemoController::forOpportunity($user, $o->id),
             'canRequestDemo' => $mayWork && $o->stage->isOpen(),
+            'forecast' => ForecastController::forOpportunity($user, $o),
             'opportunity' => [
                 'id' => $o->id,
                 'title' => $o->title,
