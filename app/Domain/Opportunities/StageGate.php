@@ -21,19 +21,27 @@ final class StageGate
      *
      * @return list<Stage>
      */
-    public static function choices(Stage $from, Role $role): array
+    public static function choices(Stage $from, Role $role, bool $robotic = false): array
     {
         if (! $role->maySell()) {
             return [];
         }
+        $reopener = in_array($role, [Role::Rm, Role::Nsm], true);
 
         return match ($from) {
             Stage::A => [Stage::B, Stage::C, Stage::E],   // B (demo) may be skipped
             Stage::B => [Stage::C, Stage::E],
             Stage::C => [Stage::D, Stage::E],
             Stage::D => [Stage::F, Stage::E],
+            // robotic: one stage at a time (section 7.4)
+            Stage::C1 => [Stage::C2, Stage::E],
+            Stage::C2 => [Stage::C3, Stage::E],
+            Stage::C3 => [Stage::C4, Stage::E],
+            Stage::C4 => [Stage::C5, Stage::E],
             // reopening a closed opportunity: RM or NSM only, back to where it was
-            Stage::E, Stage::F => in_array($role, [Role::Rm, Role::Nsm], true) ? [Stage::A, Stage::B, Stage::C, Stage::D] : [],
+            Stage::F => $reopener ? [Stage::A, Stage::B, Stage::C, Stage::D] : [],
+            Stage::C5 => $reopener ? Stage::openRobotic() : [],
+            Stage::E => $reopener ? ($robotic ? Stage::openRobotic() : [Stage::A, Stage::B, Stage::C, Stage::D]) : [],
         };
     }
 
@@ -86,6 +94,14 @@ final class StageGate
                 $need((bool) ($f['sapOrder'] ?? false), 'SAP sales order number returned');
                 break;
 
+            case Stage::C1:
+            case Stage::C2:
+            case Stage::C3:
+            case Stage::C4:
+            case Stage::C5:
+                $out = [...$out, ...RoboticGate::missing($target, $f)];
+                break;
+
             case Stage::E:
                 $reason = (string) ($f['lossReason'] ?? '');
                 $need($reason !== '', 'Loss reason selected');
@@ -110,9 +126,9 @@ final class StageGate
      * @param  array<string, mixed>  $facts
      * @return list<string>
      */
-    public static function check(Stage $from, Stage $to, Role $role, array $facts, ?string $reopenReason = null): array
+    public static function check(Stage $from, Stage $to, Role $role, array $facts, ?string $reopenReason = null, bool $robotic = false): array
     {
-        if (! in_array($to, self::choices($from, $role), true)) {
+        if (! in_array($to, self::choices($from, $role, $robotic), true)) {
             return ["An opportunity in {$from->value} {$from->label()} cannot move to {$to->value} {$to->label()}."];
         }
 

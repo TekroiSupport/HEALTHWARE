@@ -21,6 +21,8 @@ const form = useForm({
     contact_name: d.contact_name ?? '',
     principal_id: d.principal_id ?? '',
     channel: d.channel ?? 'direct',
+    pipeline: 'standard',
+    robotic: { country: 'India', city_type: '', hotspot: null, leader_id: '' },
     expected_value: d.expected_value ?? '',
     expected_close_on: d.expected_close_on ?? '',
     source: '',
@@ -49,6 +51,8 @@ function submit() {
         doctor_id: f.doctor_id || null,
         contact_name: f.doctor_id ? null : f.contact_name || null,
         source: f.source || null,
+        pipeline: props.opportunity ? undefined : f.pipeline,
+        robotic: f.pipeline === 'robotic' && !props.opportunity ? f.robotic : undefined,
         lines: f.lines.map((l) => ({ ...l, unit_value: l.unit_value === '' ? null : l.unit_value })),
     }));
     if (props.opportunity) {
@@ -104,6 +108,36 @@ function submit() {
             <Field v-if="!form.doctor_id" id="contact_name" label="Contact name" :error="form.errors.contact_name" required>
                 <input id="contact_name" v-model="form.contact_name" :class="input" maxlength="120" />
             </Field>
+            <Field v-if="!opportunity" id="pipeline" label="Pipeline" :error="form.errors.pipeline" required>
+                <select id="pipeline" v-model="form.pipeline" :class="input">
+                    <option value="standard">Standard · stages A to F</option>
+                    <option value="robotic">Robotic system · stages C1 to C5</option>
+                </select>
+            </Field>
+            <template v-if="!opportunity && form.pipeline === 'robotic'">
+                <Field id="r-country" label="Country" :error="form.errors['robotic.country']" required>
+                    <input id="r-country" v-model="form.robotic.country" maxlength="60" :class="input" />
+                </Field>
+                <Field id="r-city-type" label="City type" :error="form.errors['robotic.city_type']" required>
+                    <select id="r-city-type" v-model="form.robotic.city_type" :class="input">
+                        <option value="" disabled>Choose</option>
+                        <option v-for="c in options.cityTypes" :key="c.code" :value="c.code">{{ c.label }}</option>
+                    </select>
+                </Field>
+                <Field id="r-hotspot" label="Hotspot" :error="form.errors['robotic.hotspot']" required>
+                    <select id="r-hotspot" v-model="form.robotic.hotspot" :class="input">
+                        <option :value="null" disabled>Choose</option>
+                        <option :value="true">Yes</option>
+                        <option :value="false">No</option>
+                    </select>
+                </Field>
+                <Field id="r-leader" label="Leader" :error="form.errors['robotic.leader_id']" required>
+                    <select id="r-leader" v-model="form.robotic.leader_id" :class="input">
+                        <option value="" disabled>Choose</option>
+                        <option v-for="u in options.leaders" :key="u.id" :value="u.id">{{ u.name }}</option>
+                    </select>
+                </Field>
+            </template>
             <Field id="channel" label="Channel" :error="form.errors.channel" required>
                 <select id="channel" v-model="form.channel" :class="input">
                     <option value="direct">Direct to the hospital</option>

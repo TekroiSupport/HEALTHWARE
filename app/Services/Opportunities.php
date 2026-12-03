@@ -38,6 +38,7 @@ final class Opportunities
             'approvedDemo' => Demo::where('opportunity_id', $o->id)->whereIn('status', DemoFlow::APPROVED_OR_LATER)->exists(),
             ...QuoteApprovals::stageFacts($o),
             'forecastStatusAll' => app(Forecasts::class)->everyLineHasStatus($o),
+            ...($o->isRobotic() ? app(Robotics::class)->facts($o, (bool) ($extra['withAdvance'] ?? false)) : []),
             // direct: the customer PO and its sales order; dealer: the end user's PO, the dealer order serving it and its sales order
             ...($o->channel === 'dealer' ? app(DealerOrders::class)->stageFacts($o) : [...app(Orders::class)->stageFacts($o), 'dealerAndEndUser' => false]),
             'dealerSale' => $o->channel === 'dealer',
@@ -54,10 +55,14 @@ final class Opportunities
     public function create(User $by, array $data, array $lines, ?Lead $fromLead = null): Opportunity
     {
         return DB::transaction(function () use ($by, $data, $lines, $fromLead) {
+            $robotic = $data['robotic'] ?? null;
+            unset($data['robotic']);
+            $start = $robotic === null ? Stage::A : Stage::C1;
             $o = Opportunity::create([
                 ...$data,
                 'company' => $by->company,
-                'stage' => Stage::A,
+                'pipeline' => $robotic === null ? 'standard' : 'robotic',
+                'stage' => $start,
                 'owner_id' => $fromLead?->owner_id ?? $by->id,
                 'lead_id' => $fromLead?->id,
                 'source' => $fromLead?->source ?? $data['source'],
@@ -66,15 +71,18 @@ final class Opportunities
                 'created_by' => $by->id,
             ]);
             $this->saveLines($o, $lines);
+            if ($robotic !== null) {
+                app(Robotics::class)->start($o, $robotic);
+            }
 
-            $missing = StageGate::missing(Stage::A, $this->facts($o->fresh()));
+            $missing = StageGate::missing($start, $this->facts($o->fresh()));
             if ($missing !== []) {
-                throw ValidationException::withMessages(['stage' => 'Missing for stage A: '.implode('; ', $missing).'.']);
+                throw ValidationException::withMessages(['stage' => "Missing for stage {$start->value}: ".implode('; ', $missing).'.']);
             }
 
             $o->history()->create([
                 'kind' => 'created',
-                'to_stage' => Stage::A->value,
+                'to_stage' => $start->value,
                 'details' => ['source' => $o->source, 'lead_id' => $fromLead?->id],
                 'by_user_id' => $by->id,
             ]);
@@ -130,12 +138,13 @@ final class Opportunities
     public function move(User $by, Opportunity $o, Stage $to, array $input): void
     {
         $facts = $this->facts($o, [
+            'withAdvance' => $to === Stage::C5,
             'lossReason' => $input['loss_reason'] ?? null,
             'competitor' => $input['competitor'] ?? null,
             'remarks' => $input['remarks'] ?? null,
         ]);
 
-        $problems = StageGate::check($o->stage, $to, $by->role, $facts, $input['reopen_reason'] ?? null);
+        $problems = StageGate::check($o->stage, $to, $by->role, $facts, $input['reopen_reason'] ?? null, $o->isRobotic());
         if ($problems !== []) {
             throw ValidationException::withMessages(['stage' => $problems]);
         }
@@ -155,6 +164,7 @@ final class Opportunities
                 $changes += ['loss_reason' => null, 'competitor' => null, 'closed_at' => null, 'stage_before_close' => null];
             }
             $o->update($changes);
+            app(Robotics::class)->moved($o, $from, $to);
 
             $o->history()->create([
                 'kind' => 'stage',

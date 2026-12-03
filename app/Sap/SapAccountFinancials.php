@@ -80,4 +80,26 @@ class SapAccountFinancials
             [$cardCode],
         ));
     }
+
+    /**
+     * Advances received from a customer since a date (the robotic 10% advance, section 13):
+     * on-account incoming payments, as HWPL takes most advances, and paid down payment invoices.
+     *
+     * @return array{total: float, receipts: list<array{docNum: int, date: string, amount: float, kind: string}>}
+     */
+    public function advancesSince(string $cardCode, string $since): array
+    {
+        $rows = DB::connection('sap')->select(
+            "SELECT TOP 50 DocNum, CONVERT(char(10), DocDate, 23) AS d, NoDocSum AS amount, 'Advance receipt' AS kind
+             FROM ORCT WITH (NOLOCK) WHERE CardCode = ? AND Canceled = 'N' AND PayNoDoc = 'Y' AND NoDocSum > 0 AND DocDate >= ?
+             UNION ALL
+             SELECT TOP 50 DocNum, CONVERT(char(10), DocDate, 23) AS d, PaidToDate AS amount, 'Down payment invoice' AS kind
+             FROM ODPI WITH (NOLOCK) WHERE CardCode = ? AND CANCELED = 'N' AND PaidToDate > 0 AND DocDate >= ?
+             ORDER BY d",
+            [$cardCode, $since, $cardCode, $since],
+        );
+        $receipts = array_map(fn ($r) => ['docNum' => (int) $r->DocNum, 'date' => trim($r->d), 'amount' => round((float) $r->amount, 2), 'kind' => (string) $r->kind], $rows);
+
+        return ['total' => round(array_sum(array_column($receipts, 'amount')), 2), 'receipts' => $receipts];
+    }
 }

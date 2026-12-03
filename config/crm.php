@@ -61,5 +61,8 @@ return [
     // Healthware responds to a dealer's service request within this many hours (prototype: 72 h).
     'service_response_hours' => (int) env('CRM_SERVICE_RESPONSE_HOURS', 72),
 
+    // Robotic systems: the advance needed with the PO before C5 Close (section 7.4, 13).
+    'robotic_advance_percent' => (float) env('CRM_ROBOTIC_ADVANCE_PERCENT', 10),
+
     'credit_hold_overdue_days' => (int) env('CRM_CREDIT_HOLD_OVERDUE_DAYS', 90),
 ];

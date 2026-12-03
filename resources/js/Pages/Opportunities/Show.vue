@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import ActivityPanel from '../../Components/ActivityPanel.vue';
 import Field from '../../Components/Field.vue';
 import ForecastStatusPicker from '../../Components/ForecastStatusPicker.vue';
+import RoboticPanel from '../../Components/RoboticPanel.vue';
 import { money } from '../../money.js';
 
 const props = defineProps({
@@ -19,6 +20,7 @@ const props = defineProps({
     forecast: { type: Object, default: null },
     order: { type: Object, default: () => ({ current: null, canRecord: false, dealer: false }) },
     dealer: { type: Object, default: null },
+    robotic: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -29,8 +31,11 @@ const stageErrors = computed(() => {
 });
 const input = 'w-full rounded-lg border border-line bg-card px-3 py-2';
 const o = computed(() => props.opportunity);
-const steps = ['A', 'B', 'C', 'D', 'F'];
-const labels = { A: 'Prospect', B: 'Demo', C: 'Quotation', D: 'Negotiation', F: 'Order' };
+const steps = computed(() => (props.opportunity.pipeline === 'robotic' ? ['C1', 'C2', 'C3', 'C4', 'C5'] : ['A', 'B', 'C', 'D', 'F']));
+const labels = {
+    A: 'Prospect', B: 'Demo', C: 'Quotation', D: 'Negotiation', F: 'Order',
+    C1: 'Lead', C2: 'Prospect', C3: 'Mentally convinced', C4: 'Stakeholder negotiations', C5: 'Close',
+};
 
 const move = useForm({ stage: '', loss_reason: '', competitor: '', remarks: '', reopen_reason: '' });
 const chosen = computed(() => props.moves.find((m) => m.stage === move.stage));
@@ -143,6 +148,8 @@ function submit() {
                     </div>
                 </form>
             </section>
+
+            <RoboticPanel v-if="robotic" :opportunity-id="o.id" :panel="robotic" />
 
             <section class="rounded-xl border border-line bg-card">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
