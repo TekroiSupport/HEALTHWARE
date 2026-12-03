@@ -40,6 +40,10 @@ return [
     // The SAP price list that holds MRP for every principal (by name, as SAP shows it).
     'sap_mrp_price_list' => env('CRM_SAP_MRP_PRICE_LIST', 'GI Equipment MRP'),
 
+    // Warehouses whose free stock counts against the principal order forecast (sales stock only:
+    // not demo, buy-back, FOC, defective or scrap). Checked in HWPL's SAP.
+    'stock_warehouses' => array_values(array_filter(array_map('trim', explode(',', (string) env('CRM_STOCK_WAREHOUSES', 'STK-WH,HO - HYD'))))),
+
     // Warehouse on quotation lines: STK-WH is what most of HWPL's quotations use.
     'quote_warehouse' => env('CRM_QUOTE_WAREHOUSE', 'STK-WH'),
 

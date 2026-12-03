@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ActivityPanel from '../../Components/ActivityPanel.vue';
 import Field from '../../Components/Field.vue';
+import ForecastStatusPicker from '../../Components/ForecastStatusPicker.vue';
 import { money } from '../../money.js';
 
 const props = defineProps({
@@ -15,6 +16,7 @@ const props = defineProps({
     activities: { type: Object, required: true },
     demos: { type: Array, default: () => [] },
     canRequestDemo: { type: Boolean, default: false },
+    forecast: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -164,6 +166,23 @@ function submit() {
                             <p class="text-muted">{{ q.route }}</p>
                         </div>
                         <div class="text-right"><p class="font-medium">{{ money(q.value) }}</p><p class="text-muted">{{ q.status }}</p></div>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="rounded-xl border border-line bg-card">
+                <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+                    <h2 class="font-semibold">Forecast</h2>
+                    <p v-if="forecast" class="text-sm text-muted">{{ forecast.month }} · {{ forecast.document }} · commit {{ money(forecast.totals.commit) }}</p>
+                </div>
+                <p v-if="!forecast" class="p-4 text-sm text-muted">Not in the forecast yet: it enters when a quotation is issued or a Proforma Invoice approved.</p>
+                <ul v-else class="divide-y divide-line">
+                    <li v-for="l in forecast.lines" :key="l.itemCode" class="flex flex-wrap items-start justify-between gap-3 p-4 text-sm">
+                        <div class="min-w-0">
+                            <p class="font-medium">{{ l.item }}</p>
+                            <p class="text-muted">{{ l.itemCode }} · × {{ l.quantity }} · {{ money(l.value) }}</p>
+                        </div>
+                        <ForecastStatusPicker :line="l" :statuses="forecast.statuses" />
                     </li>
                 </ul>
             </section>

@@ -21,7 +21,7 @@ final class Opportunities
 {
     /**
      * What the stage gate needs to know. Facts owned by modules not built yet
-     * (demos, quotations, forecast, orders) are false until those modules fill them in.
+     * (orders) are false until those modules fill them in.
      *
      * @return array<string, mixed>
      */
@@ -38,7 +38,7 @@ final class Opportunities
             'closeDate' => $o->expected_close_on !== null,
             'approvedDemo' => Demo::where('opportunity_id', $o->id)->whereIn('status', DemoFlow::APPROVED_OR_LATER)->exists(),
             ...QuoteApprovals::stageFacts($o),
-            'forecastStatusAll' => false,
+            'forecastStatusAll' => app(Forecasts::class)->everyLineHasStatus($o),
             'customerPo' => false,
             'dealerSale' => $o->channel === 'dealer',
             'dealerAndEndUser' => false,

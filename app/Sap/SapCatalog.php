@@ -191,4 +191,41 @@ class SapCatalog
 
         return $v === '' ? null : $v;
     }
+
+    /**
+     * Free stock in the sales warehouses and quantity on open principal purchase orders,
+     * for the principal order forecast (docs/SPEC.md section 10).
+     *
+     * @param  list<string>  $items
+     * @param  list<string>  $warehouses
+     * @return array<string, array{available: float, onOrder: float}>
+     */
+    public function stockAndOrders(array $items, array $warehouses): array
+    {
+        if ($items === [] || $warehouses === []) {
+            return [];
+        }
+        $out = [];
+        foreach (array_chunk($items, 500) as $chunk) {
+            $in = implode(',', array_fill(0, count($chunk), '?'));
+            $stock = DB::connection('sap')->select(
+                'SELECT TOP 5000 ItemCode, SUM(OnHand - IsCommited) AS available FROM OITW WITH (NOLOCK)
+                 WHERE ItemCode IN ('.$in.') AND WhsCode IN ('.implode(',', array_fill(0, count($warehouses), '?')).') GROUP BY ItemCode',
+                [...$chunk, ...$warehouses],
+            );
+            foreach ($stock as $r) {
+                $out[(string) $r->ItemCode]['available'] = (float) $r->available;
+            }
+            $orders = DB::connection('sap')->select(
+                'SELECT TOP 5000 L.ItemCode, SUM(L.OpenQty) AS on_order FROM POR1 L WITH (NOLOCK) JOIN OPOR H WITH (NOLOCK) ON H.DocEntry = L.DocEntry
+                 WHERE L.ItemCode IN ('.$in.") AND H.DocStatus = 'O' AND H.CANCELED = 'N' AND L.LineStatus = 'O' GROUP BY L.ItemCode",
+                $chunk,
+            );
+            foreach ($orders as $r) {
+                $out[(string) $r->ItemCode]['onOrder'] = (float) $r->on_order;
+            }
+        }
+
+        return array_map(fn ($v) => ['available' => $v['available'] ?? 0.0, 'onOrder' => $v['onOrder'] ?? 0.0], $out);
+    }
 }

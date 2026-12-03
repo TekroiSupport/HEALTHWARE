@@ -70,12 +70,12 @@ final class StageGate
                 break;
 
             case Stage::C:
-                $need((int) ($f['quotations'] ?? 0) > 0, 'At least one quotation, budgetary or discounted (arrives with the Quotations module)');
+                $need((int) ($f['quotations'] ?? 0) > 0, 'At least one quotation, budgetary or discounted');
                 break;
 
             case Stage::D:
-                $need((bool) ($f['approvedQuoteOrPi'] ?? false), 'Approved, unexpired discounted quote or Proforma Invoice (arrives with the Quotations module)');
-                $need((bool) ($f['forecastStatusAll'] ?? false), 'Forecast status on every quoted item (arrives with the Forecast module)');
+                $need((bool) ($f['approvedQuoteOrPi'] ?? false), 'Approved, unexpired discounted quote or Proforma Invoice');
+                $need((bool) ($f['forecastStatusAll'] ?? false), 'Forecast status on every quoted item');
                 break;
 
             case Stage::F:
