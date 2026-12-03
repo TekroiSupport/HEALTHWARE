@@ -838,7 +838,30 @@ As built (part 1, menu "Admin", `/admin`, Admin role only):
   - a manager with active people under them is not switched off, nor given a role that cannot manage, until they are moved.
 - **Picklists**: every lookup list, with its active count. A value can be renamed, reordered, retired (kept on the records that use it, no longer offered) and restored; new values are added with a code made from the label. **Fixed lists** (lead status, qualification, quotation category, forecast status, Library types) take no new values and retire none. Values the CRM's own rules use (e.g. next action "None", the visit activity types, the "Dealer" lead source) cannot be retired. `crm:seed-lookups` never undoes Admin's edits.
 - **Audit log**: every Admin change (users, territory, passwords, picklists), with who, when, the action, the target and only the fields that changed (old → new). It is filterable by kind and by person. Passwords are never written, only that they changed.
-- Part 2 adds discount bands and MSP, the approval matrix, the product catalog and settings (the tabs show, greyed, until then).
+
+As built (part 2):
+
+- **Discount bands / MSP**: each principal's bands [D6], edited in place:
+  - ascending limits, the last one optional ("above");
+  - each band approved by the Sales Exec (none), the RM, Sales Support or the NSM;
+  - shown as the rule the quote builder applies.
+
+  Saving applies to quotations submitted from then on; those waiting keep their route. The MSP rule is shown with the RM's limit [D4], which is a setting. MSP itself stays SAP's [D23].
+- **Approval matrix**: who approves what, as the CRM applies it now, with the live limits, and a link to where each is set: quotations (bands, below MSP, beyond the RM's limit, forwarded), new customers, credit hold, dealer orders, demos, tender go / no-go, week plans. The routing follows the spec; only its limits are settings. The prototype let Admin pick any approver per document; the spec's routing is fixed.
+- **Product catalog**: the SAP item copy with MRP, MSP (read-only; flagged when SAP has none) and the MSP gap. The **GST rate** (only rates SAP has a tax code for) and **product category**, which the CRM owns, are edited here. It filters to items without MSP, GST rate or category. Changes apply to new quotation versions.
+- **Settings** (table `app_settings`): business values Admin may change without a deploy:
+  - the RM's MSP limit;
+  - quotation validity;
+  - the credit-hold days and the PO / PI tolerance;
+  - demo lead and cooling days;
+  - the robotic advance;
+  - the dealer service response time;
+  - the tender NSM limit and reminder days;
+  - the travel rate;
+  - the Library share days and file size.
+
+  Each overrides its `config/crm.php` default for every request (the queue worker picks it up when it restarts) and can be set back to the default. Connection settings (SAP, warehouses, price lists, customer groups) stay in the server's `.env`.
+- Every change on these tabs is audited.
 
 ## 24. Where the prototype and the requirements differ
 

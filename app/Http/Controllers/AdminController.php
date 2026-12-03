@@ -5,19 +5,16 @@ namespace App\Http\Controllers;
 use App\Domain\Audit\AuditDiff;
 use App\Domain\Identity\Role;
 use App\Domain\Lookups\LookupList;
-use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\Cluster;
-use App\Models\Doctor;
 use App\Models\Lookup;
 use App\Models\Region;
 use App\Models\User;
+use App\Services\AdminOverview;
 use App\Services\AdminUsers;
 use App\Services\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -29,7 +26,7 @@ use Inertia\Response;
  */
 class AdminController extends Controller
 {
-    public function __construct(private readonly AdminUsers $users, private readonly Audit $audit) {}
+    public function __construct(private readonly AdminUsers $users, private readonly Audit $audit, private readonly AdminOverview $overview) {}
 
     public function users(Request $request): Response
     {
@@ -44,7 +41,7 @@ class AdminController extends Controller
             ->with(['manager:id,name', 'regions:id,name', 'clusters:id,name'])->orderBy('name')->paginate(50)->withQueryString();
 
         return Inertia::render('Admin/Users', [
-            ...$this->frame('users', $admin),
+            ...$this->overview->frame('users', $admin),
             'users' => collect($page->items())->map(fn (User $u) => [
                 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'mobile' => $u->mobile, 'role' => $u->role->value, 'roleLabel' => $u->role->label(),
                 'managerId' => $u->manager_id, 'manager' => $u->manager?->name, 'slp' => $u->sap_slp_code, 'dealer' => $u->dealer_card_code,
@@ -99,7 +96,7 @@ class AdminController extends Controller
         $counts = Lookup::selectRaw('list, SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END) AS n')->groupBy('list')->pluck('n', 'list');
 
         return Inertia::render('Admin/Picklists', [
-            ...$this->frame('picklists', $request->user()),
+            ...$this->overview->frame('picklists', $request->user()),
             'lists' => collect(LookupList::cases())->map(fn (LookupList $l) => ['value' => $l->value, 'title' => $l->title(), 'count' => (int) ($counts[$l->value] ?? 0), 'fixed' => $l->fixed()])
                 ->sortBy('title')->values(),
             'list' => ['value' => $list->value, 'title' => $list->title(), 'fixed' => $list->fixed()],
@@ -151,7 +148,7 @@ class AdminController extends Controller
             ->with('user:id,name')->orderByDesc('id')->paginate(50)->withQueryString();
 
         return Inertia::render('Admin/Audit', [
-            ...$this->frame('audit', $admin),
+            ...$this->overview->frame('audit', $admin),
             'rows' => collect($page->items())->map(fn (AuditLog $a) => ['id' => $a->id, 'when' => $a->created_at->format('d M Y, H:i'), 'who' => $a->user?->name ?? 'System',
                 'action' => $a->action, 'kind' => $a->kind, 'target' => $a->target_label, 'detail' => AuditDiff::summary($a->old ?? [], $a->new ?? [])]),
             'pages' => ['current' => $page->currentPage(), 'last' => $page->lastPage(), 'prev' => $page->previousPageUrl(), 'next' => $page->nextPageUrl()],
@@ -159,33 +156,6 @@ class AdminController extends Controller
             'kinds' => AuditLog::where('company', $admin->company)->distinct()->orderBy('kind')->pluck('kind'),
             'people' => User::whereIn('id', AuditLog::where('company', $admin->company)->select('user_id'))->orderBy('name')->get(['id', 'name']),
         ]);
-    }
-
-    /**
-     * The header tiles and tabs every Admin page shows (spec: users, hospitals and unverified,
-     * doctors and consent %, last SAP sync, audit entries).
-     *
-     * @return array<string, mixed>
-     */
-    private function frame(string $tab, User $admin): array
-    {
-        $hospitals = Account::where('company', $admin->company)->count();
-        $unverified = Account::where('company', $admin->company)->whereNull('sap_card_code')->whereNull('verified_at')->count();
-        $doctors = Doctor::where('company', $admin->company)->count();
-        $consenting = Doctor::where('company', $admin->company)->whereHas('consents', fn ($c) => $c->where('granted', true))->count();
-        $sync = DB::table('sap_sync_state')->orderByDesc('ran_at')->first(['name', 'ran_at', 'last_error']);
-        $errors = DB::table('sap_sync_state')->whereNotNull('last_error')->count();
-
-        return [
-            'tab' => $tab,
-            'tiles' => [
-                ['label' => 'Users', 'value' => User::where('company', $admin->company)->where('active', true)->count(), 'sub' => User::where('company', $admin->company)->where('active', false)->count().' switched off'],
-                ['label' => 'Hospitals', 'value' => $hospitals, 'sub' => "{$unverified} not verified"],
-                ['label' => 'Doctors', 'value' => $doctors, 'sub' => ($doctors ? round(100 * $consenting / $doctors) : 0).'% with consent'],
-                ['label' => 'Last SAP sync', 'value' => $sync?->ran_at ? Carbon::parse($sync->ran_at)->format('d M, H:i') : 'never', 'sub' => $errors ? "{$errors} with errors" : 'no errors', 'bad' => $errors > 0],
-                ['label' => 'Audit entries', 'value' => AuditLog::where('company', $admin->company)->where('created_at', '>=', now()->subDays(30))->count(), 'sub' => 'last 30 days'],
-            ],
-        ];
     }
 
     /**

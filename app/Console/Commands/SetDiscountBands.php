@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 /**
  * Set a principal's discount bands (docs/SPEC.md section 4.3, decision D6), until
  * the Admin screen exists. Each --band is "upto:approver"; leave "upto" empty for
- * the top band; approver is none, RM, SUPPORT or NSM.
+ * the top band; approver is none, RM or SUPPORT (the approvers a discount is routed to).
  *
  *   php artisan crm:set-discount-bands RW --band=15:none --band=30:RM --band=:SUPPORT
  */
@@ -31,7 +31,7 @@ class SetDiscountBands extends Command
         $bands = [];
         $last = 0.0;
         foreach ((array) $this->option('band') as $i => $spec) {
-            if (! preg_match('/^(\d{1,3}(?:\.\d{1,2})?)?:(none|RM|SUPPORT|NSM)$/i', $spec, $m)) {
+            if (! preg_match('/^(\d{1,3}(?:\.\d{1,2})?)?:(none|RM|SUPPORT)$/i', $spec, $m)) {
                 $this->error("Band \"{$spec}\" must look like 15:none, 30:RM or :SUPPORT.");
 
                 return self::FAILURE;

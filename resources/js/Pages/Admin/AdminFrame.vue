@@ -10,11 +10,11 @@ const page = usePage();
 const status = computed(() => page.props.flash?.status);
 const TABS = [
     ['users', 'Users & territory', '/admin'],
-    ['bands', 'Discount bands / MSP', null],
-    ['matrix', 'Approval matrix', null],
-    ['catalog', 'Product catalog', null],
+    ['bands', 'Discount bands / MSP', '/admin/bands'],
+    ['matrix', 'Approval matrix', '/admin/approvals'],
+    ['catalog', 'Product catalog', '/admin/catalog'],
     ['picklists', 'Picklists', '/admin/picklists'],
-    ['settings', 'Settings', null],
+    ['settings', 'Settings', '/admin/settings'],
     ['audit', 'Audit log', '/admin/audit'],
 ];
 const n = (v) => (typeof v === 'number' ? v.toLocaleString('en-IN') : v);
