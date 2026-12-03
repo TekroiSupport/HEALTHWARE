@@ -34,4 +34,12 @@ class OpportunityHistory extends Model
     {
         return $this->belongsTo(User::class, 'by_user_id');
     }
+
+    /**
+     * @return BelongsTo<Opportunity, $this>
+     */
+    public function opportunity(): BelongsTo
+    {
+        return $this->belongsTo(Opportunity::class);
+    }
 }

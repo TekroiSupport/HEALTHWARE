@@ -42,4 +42,12 @@ class LeadHistory extends Model
     {
         return $this->belongsTo(User::class, 'to_owner_id');
     }
+
+    /**
+     * @return BelongsTo<Lead, $this>
+     */
+    public function lead(): BelongsTo
+    {
+        return $this->belongsTo(Lead::class);
+    }
 }
