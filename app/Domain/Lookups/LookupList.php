@@ -44,6 +44,8 @@ enum LookupList: string
     case VisitPurpose = 'visit_purpose';
     case LibraryType = 'library_type';
     case Language = 'language';
+    case Procedure = 'procedure';
+    case EquipmentCategory = 'equipment_category';
 
     public const OTHER = 'OTHER';
 
@@ -142,7 +144,9 @@ enum LookupList: string
                 'BOUGHT_ELSEWHERE' => 'Bought from someone else', 'NO_RESPONSE' => 'No response after follow-ups', self::OTHER => 'Other',
             ],
             self::Competitor => [ // the competitors the accepted prototype's library names; Admin adds the rest
-                'KARL_STORZ' => 'Karl Storz', 'OLYMPUS' => 'Olympus', self::OTHER => 'Other',
+                'KARL_STORZ' => 'Karl Storz', 'OLYMPUS' => 'Olympus', 'LUMENIS' => 'Lumenis', 'BOSTON_SCI' => 'Boston Scientific',
+                'MINDRAY' => 'Mindray', 'SIEMENS' => 'Siemens Healthineers', 'CANON' => 'Canon', 'HITACHI' => 'Hitachi / Fujifilm',
+                'GE' => 'GE HealthCare', 'PHILIPS' => 'Philips', self::OTHER => 'Other',
             ],
             self::PcpndtDocument => [ // documents needed before an ultrasound unit moves (section 11.2, step 4)
                 'REGISTRATION' => 'PCPNDT registration certificate', 'FORM_F' => 'Form F undertaking',
@@ -170,6 +174,16 @@ enum LookupList: string
                 'BROCHURE' => 'Brochure', 'SPEC_SHEET' => 'Spec sheet', 'CLINICAL_PAPER' => 'Clinical paper', 'COMPETITOR_SHEET' => 'Competitor sheet',
                 'DEMO_VIDEO' => 'Demo video', 'PRICE_LIST' => 'Price list', 'TRAINING' => 'Training', 'TENDER_TEMPLATE' => 'Tender template',
                 'DEALER_PRICE_LIST' => 'Dealer price list',
+            ],
+            self::Procedure => [ // procedures counted per month on a hospital's profile (section 23.2); HWPL to refine
+                'PCNL' => 'PCNL', 'URS' => 'URS', 'RIRS' => 'RIRS', 'ESWL' => 'ESWL', 'TURP' => 'TURP', 'HOLEP' => 'HoLEP',
+                'LIVER_RESECTION' => 'Liver resection', 'PANCREAS_RESECTION' => 'Pancreas resection', 'LAP_CHOLE' => 'Lap cholecystectomy',
+                'ERCP' => 'ERCP', 'PROSTATE_BIOPSY' => 'Prostate biopsy', self::OTHER => 'Other',
+            ],
+            self::EquipmentCategory => [ // installed equipment that fit rules look at (section 23.2); HWPL to refine
+                'IOUS' => 'Intra-operative ultrasound', 'ULTRASOUND' => 'Ultrasound (other)', 'LITHOTRIPTER' => 'Lithotripter (ESWL)',
+                'INTRACORPOREAL_LITHO' => 'Intracorporeal lithotripter', 'LASER' => 'Surgical laser', 'ENDOSCOPY_TOWER' => 'Endoscopy tower',
+                'URETEROSCOPE' => 'Ureteroscope', 'SURGICAL_ROBOT' => 'Surgical robot', self::OTHER => 'Other',
             ],
             self::Language => [
                 'EN' => 'English', 'HI' => 'Hindi', 'TE' => 'Telugu', 'TA' => 'Tamil', 'KN' => 'Kannada', 'ML' => 'Malayalam',

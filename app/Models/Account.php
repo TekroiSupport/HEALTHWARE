@@ -18,7 +18,7 @@ class Account extends Model
 
     protected function casts(): array
     {
-        return ['beds' => 'integer', 'ots' => 'integer', 'sap_linked_at' => 'datetime'];
+        return ['beds' => 'integer', 'ots' => 'integer', 'sap_linked_at' => 'datetime', 'verified_at' => 'datetime'];
     }
 
     /**
@@ -51,6 +51,42 @@ class Account extends Model
     public function departments(): HasMany
     {
         return $this->hasMany(AccountDepartment::class);
+    }
+
+    /**
+     * Procedures per month, for the Universe (section 23.2).
+     *
+     * @return HasMany<AccountProcedure, $this>
+     */
+    public function procedures(): HasMany
+    {
+        return $this->hasMany(AccountProcedure::class);
+    }
+
+    /**
+     * Installed equipment, ours or a competitor's (section 23.2).
+     *
+     * @return HasMany<AccountInstall, $this>
+     */
+    public function installs(): HasMany
+    {
+        return $this->hasMany(AccountInstall::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function verifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    /**
+     * @return HasMany<AccountFitScore, $this>
+     */
+    public function fitScores(): HasMany
+    {
+        return $this->hasMany(AccountFitScore::class);
     }
 
     /**

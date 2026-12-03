@@ -709,6 +709,29 @@ Field app screens: Sign-in, Today, Week plan, Log visit, New lead, Account 360, 
 - "+ Lead" creates a lead from a Universe row; "+ New account" must search the Universe first.
 - Data scope: an Exec sees their clusters; RM their regions; NSM all.
 
+As built (menu "Universe", `/universe`; Admin has it too, to set the fit rules):
+
+- **The Universe is the accounts**: every hospital in the CRM, customer (it has a SAP card code) or prospect. Each record shows where it came from: **SAP BP**, **field profiling · verified** (someone marked it verified on its profile), **bought list · not verified** (imported), or entered in the CRM and not verified.
+- **Market profile** on each hospital (`/universe/{id}`), kept by Sales Execs, RMs, the NSM, Marketing, Sales Support and Clinical Apps in their scope:
+  - departments (from the account);
+  - **procedures per month** (lookup `procedure`);
+  - **installed equipment**, one of ours (principal) or a competitor's (lookup `competitor`), by category (lookup `equipment_category`), with model and year;
+  - "Mark verified".
+- **Filters**: specialty, procedures a month, OT count, installed (none of a kind, a competitor's, a principal's owner), classification, beds, status (customer or prospect), source, and fit (prospect, watch list). Options in a group are alternatives; groups combine with AND. A name or city search. A filter set is **saved as a segment** for the user.
+- **Fit score** per hospital and principal, with the factors earned listed as reasons (pure, `App\Domain\Universe\FitScore`). A rule is factors with weights (at most 100 in all), of seven kinds:
+  - a department in given specialties;
+  - given procedures add up to a monthly minimum;
+  - OT count or beds at least a minimum;
+  - a KOL among its doctors;
+  - nothing of a kind installed, or no competitor's of a kind installed.
+
+  Prospect and watch-list marks are per rule (60 and 40 by default).
+- **Admin sets the rules** (`/universe/fit-rules`), in versions; everyone may read them. A suggested rule per principal starts from the prototype's BK rule and the prototype's specialty fit per principal. Product heads should adjust the others.
+- **Scores are stored** so the list sorts by fit: worked out again when a hospital's profile changes, when Admin saves a rule, and nightly (`crm:fit-scores`, 02:20) for changes made elsewhere (a doctor's KOL status, an account's departments). Rows also show the other principals for which the hospital is a prospect.
+- **"+ Lead"** opens the new-lead form with the hospital chosen.
+- **Bought lists** load with `crm:import-universe {file} [--apply] [--rejected=file]`, as not verified. Rows are left out, with the reason, when they are incomplete, outside the territory list, or look like a hospital already there (the account duplicate check).
+- Not built yet: the prototype's steward queue (merging duplicates), and "→ Campaign" / "→ Lead batch" from a segment. "+ New account must search the Universe first" waits for the account form's change.
+
 ### 23.3 Doctors
 
 - Doctor master, one doctor linked to many hospitals; primary hospital shown.

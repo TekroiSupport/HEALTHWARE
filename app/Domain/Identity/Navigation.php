@@ -12,6 +12,8 @@ namespace App\Domain\Identity;
  *
  * "Orders" (customer PO to sales order, section 13) is not in the prototype: it sits after
  * Quotations, and Finance decides customer creation and credit holds there.
+ *
+ * Admin has Universe too (not in the prototype's Admin menu): Admin sets its fit rules (section 23.2).
  */
 final class Navigation
 {
@@ -73,7 +75,7 @@ final class Navigation
                 'dealer-home', 'price-list', 'dealer-pos', 'secondary-sales', 'serials',
                 'dealer-leads', 'service-requests', 'library',
             ],
-            Role::Admin => ['admin', 'dealer-order-approvals', 'serials', 'reports', 'library', 'not-yet-posted'],
+            Role::Admin => ['admin', 'universe', 'dealer-order-approvals', 'serials', 'reports', 'library', 'not-yet-posted'],
             Role::ClinicalApps => [
                 'clinical-desk', 'clinical-demos', 'clinical-visit-plans', 'toumai', 'accounts', 'doctors', 'library',
             ],

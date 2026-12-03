@@ -27,6 +27,7 @@ use App\Http\Controllers\SerialController;
 use App\Http\Controllers\TargetController;
 use App\Http\Controllers\TodayController;
 use App\Http\Controllers\ToumaiController;
+use App\Http\Controllers\UniverseController;
 use App\Http\Controllers\VisitPlanController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -70,6 +71,20 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/today/pack', [TodayController::class, 'pack'])->name('today.pack');
     Route::get('/today/sync', [TodayController::class, 'syncScreen'])->name('today.sync');
     Route::post('/today/sync', [TodayController::class, 'sync'])->middleware(['sales.write', 'throttle:120,1'])->name('today.push');
+
+    // Universe, the market master (section 23.2). Fit rules are Admin's, checked in the controller.
+    Route::get('/universe', [UniverseController::class, 'index'])->name('universe.index');
+    Route::get('/universe/fit-rules', [UniverseController::class, 'rules'])->name('universe.rules');
+    Route::post('/universe/fit-rules/{principal}', [UniverseController::class, 'saveRule'])->whereNumber('principal')->name('universe.rules.save');
+    Route::get('/universe/{account}', [UniverseController::class, 'show'])->whereNumber('account')->name('universe.show');
+    Route::post('/universe/segments', [UniverseController::class, 'saveSegment'])->name('universe.segments.save');
+    Route::delete('/universe/segments/{segment}', [UniverseController::class, 'deleteSegment'])->whereNumber('segment')->name('universe.segments.delete');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/universe/{account}/procedures', [UniverseController::class, 'procedure'])->whereNumber('account')->name('universe.procedure');
+        Route::post('/universe/{account}/installs', [UniverseController::class, 'install'])->whereNumber('account')->name('universe.install');
+        Route::delete('/universe/{account}/installs/{install}', [UniverseController::class, 'removeInstall'])->whereNumber(['account', 'install'])->name('universe.install.remove');
+        Route::post('/universe/{account}/verify', [UniverseController::class, 'verify'])->whereNumber('account')->name('universe.verify');
+    });
 
     // Library (section 23.6). Keeping it (add, new version, retire) is for Admin, Marketing and Sales Support,
     // checked in the controller: it is not a sales write, so Admin may do it.

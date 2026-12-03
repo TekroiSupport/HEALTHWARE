@@ -41,7 +41,10 @@ class AppFrameTest extends TestCase
                 ->where('nav.1.label', 'Leads')
                 ->where('nav.1.href', '/leads')
                 ->where('nav.2.label', 'Universe')
-                ->where('nav.2.href', null));
+                ->where('nav.2.href', '/universe')
+                // a module not built yet has no link: the layout shows "Coming soon"
+                ->where('nav.11.label', 'Tenders')
+                ->where('nav.11.href', null));
     }
 
     public function test_coming_soon_shows_the_menu_label(): void
