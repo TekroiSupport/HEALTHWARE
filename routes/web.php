@@ -16,6 +16,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotYetPostedController;
 use App\Http\Controllers\OpportunityController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\TargetController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -118,6 +119,14 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)
+    // Targets and achievement (section 15)
+    Route::get('/targets', [TargetController::class, 'index'])->name('targets.index');
+    Route::middleware('sales.write')->group(function () {
+        Route::get('/targets/{user}/{month}', [TargetController::class, 'edit'])->whereNumber('user')->name('targets.edit');
+        Route::put('/targets/{user}/{month}', [TargetController::class, 'update'])->whereNumber('user')->name('targets.update');
+        Route::post('/targets/lock', [TargetController::class, 'lock'])->name('targets.lock');
+    });
+
     // Marketing events (section 7.2)
     Route::get('/events', [EventController::class, 'index'])->name('events.index');
     Route::get('/events/{event}', [EventController::class, 'show'])->whereNumber('event')->name('events.show');
