@@ -63,6 +63,8 @@ final class Opportunities
                 'owner_id' => $fromLead?->owner_id ?? $by->id,
                 'lead_id' => $fromLead?->id,
                 'source' => $fromLead?->source ?? $data['source'],
+                // the event stays with the business it brought (section 7.1)
+                'event_id' => $fromLead?->event_id ?? ($data['event_id'] ?? null),
                 'created_by' => $by->id,
             ]);
             $this->saveLines($o, $lines);

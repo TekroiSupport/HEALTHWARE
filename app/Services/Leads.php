@@ -2,16 +2,25 @@
 
 namespace App\Services;
 
+use App\Domain\Accounts\DuplicateCheck;
 use App\Domain\Identity\MobileNumber;
 use App\Domain\Identity\Role;
 use App\Domain\Leads\LeadFlow;
 use App\Domain\Leads\LeadStatus;
+use App\Domain\Leads\LeadTransfer as LeadTransferRule;
+use App\Models\Account;
+use App\Models\Cluster;
 use App\Models\Doctor;
 use App\Models\Lead;
+use App\Models\LeadTransfer;
+use App\Models\Region;
+use App\Models\SapPartner;
 use App\Models\User;
+use App\Notifications\Escalation;
 use App\Notifications\LeadAssigned;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -63,7 +72,50 @@ final class Leads
                 'url' => "/doctors/{$d->id}",
             ]);
 
-        return [...$leads->all(), ...$doctors->all()];
+        // SAP customers and leads with the same mobile or email (section 7.1, step 2)
+        $last10 = $mobile === null ? null : substr($mobile, -10);
+        $sap = SapPartner::where('company', $company)
+            ->where(function ($q) use ($last10, $email) {
+                if ($last10 !== null) {
+                    $q->orWhere('cellular', 'like', '%'.$last10)->orWhere('phone1', 'like', '%'.$last10)->orWhere('phone2', 'like', '%'.$last10);
+                }
+                if ($email !== null) {
+                    $q->orWhereRaw('LOWER(email) = ?', [$email]);
+                }
+            })->limit(10)->get()
+            ->map(fn (SapPartner $p) => [
+                'kind' => 'sap',
+                'name' => $p->name,
+                'detail' => "{$p->card_code} · {$p->typeLabel()} in SAP".($p->city ? " · {$p->city}" : ''),
+                'url' => null,
+            ]);
+
+        return [...$leads->all(), ...$doctors->all(), ...$sap->all()];
+    }
+
+    /**
+     * Accounts with the same hospital name in the same city (section 7.1, step 2).
+     *
+     * @return list<array{kind: string, name: string, detail: string, url: string, accountId: int, exact: bool}>
+     */
+    public function hospitalMatches(string $company, ?string $hospital, string $city): array
+    {
+        if ($hospital === null || trim($hospital) === '') {
+            return [];
+        }
+        $new = ['name' => $hospital, 'city' => $city];
+
+        $accounts = Account::where('company', $company)->whereRaw('LOWER(city) = ?', [mb_strtolower(trim($city))])->limit(500)->get(['id', 'name', 'city']);
+        $matches = DuplicateCheck::matches($new, $accounts->map(fn (Account $a) => ['id' => $a->id, 'name' => $a->name, 'city' => $a->city]));
+
+        return array_map(fn ($m) => [
+            'kind' => 'account',
+            'name' => $accounts->firstWhere('id', $m['id'])->name,
+            'detail' => 'account · '.implode(', ', $m['reasons']).' · choose it as the hospital instead of typing the name',
+            'url' => "/accounts/{$m['id']}",
+            'accountId' => (int) $m['id'],
+            'exact' => in_array('Same name in the same city', $m['reasons'], true),
+        ], $matches);
     }
 
     /**
@@ -206,5 +258,101 @@ final class Leads
                 'by_user_id' => $by->id,
             ]);
         });
+    }
+
+    /**
+     * The RM of the lead's region asks to send it to another region (section 7.2).
+     */
+    public function requestTransfer(User $by, Lead $lead, Region $to, string $reason): LeadTransfer
+    {
+        $myRegions = $by->regions()->pluck('regions.id')->all();
+        $leadRegion = $lead->cluster?->region_id;
+        $inMine = ($leadRegion !== null && in_array($leadRegion, $myRegions, true)) || ($lead->owner_id !== null && $by->dataScope()->allowsOwner($lead->owner_id));
+        $pending = LeadTransfer::where('lead_id', $lead->id)->where('status', LeadTransferRule::PENDING)->exists();
+        $problem = LeadTransferRule::mayRequest($by->role, $inMine, in_array($to->id, $myRegions, true), $lead->status->isOpen(), $pending);
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['to_region_id' => $problem]);
+        }
+
+        $t = DB::transaction(function () use ($by, $lead, $to, $reason) {
+            $t = LeadTransfer::create(['lead_id' => $lead->id, 'to_region_id' => $to->id, 'requested_by' => $by->id, 'reason' => mb_substr($reason, 0, 250)]);
+            $lead->history()->create(['kind' => 'transfer', 'remarks' => "Asked to send to {$to->name}: {$reason}", 'by_user_id' => $by->id]);
+
+            return $t;
+        });
+
+        Notification::send($this->rmsOf($to), new Escalation(
+            "Lead from another region: {$lead->contact_name}",
+            "{$by->name} asks to send it to {$to->name}: {$reason}",
+            '/leads?queue=transfers',
+        ));
+
+        return $t;
+    }
+
+    /**
+     * The RM of the receiving region approves, giving it to one of their Sales Execs, or refuses.
+     */
+    public function decideTransfer(User $by, LeadTransfer $t, bool $approve, ?User $to, ?string $remarks): void
+    {
+        $myRegions = $by->regions()->pluck('regions.id')->all();
+        $problem = LeadTransferRule::mayDecide($by->role, in_array($t->to_region_id, $myRegions, true), $t->status);
+        if ($problem !== null) {
+            abort(403, $problem);
+        }
+        if (! $approve && trim((string) $remarks) === '') {
+            throw ValidationException::withMessages(['remarks' => 'Say why the lead is not taken.']);
+        }
+        if ($approve && ($to === null || ! $this->assignees($by)->contains('id', $to->id))) {
+            throw ValidationException::withMessages(['owner_id' => 'Choose a Sales Exec in your team.']);
+        }
+
+        DB::transaction(function () use ($by, $t, $approve, $to, $remarks) {
+            $t->update(['status' => $approve ? LeadTransferRule::APPROVED : LeadTransferRule::REJECTED, 'decided_by' => $by->id, 'decided_at' => now(), 'decision_remarks' => $remarks]);
+            $lead = $t->lead;
+            if ($approve) {
+                $from = $lead->owner_id;
+                $fromStatus = $lead->status;
+                $lead->update(['owner_id' => $to->id, 'assigned_at' => now(), 'status' => $fromStatus === LeadStatus::New ? LeadStatus::Assigned : $fromStatus, 'escalated_at' => null]);
+                $lead->history()->create([
+                    'kind' => 'assigned', 'from_status' => $fromStatus->value, 'to_status' => $lead->status->value,
+                    'from_owner_id' => $from, 'to_owner_id' => $to->id,
+                    'remarks' => "Taken from another region: {$t->reason}", 'by_user_id' => $by->id,
+                ]);
+            } else {
+                $lead->history()->create(['kind' => 'transfer', 'remarks' => "Not taken by {$t->toRegion->name}: {$remarks}", 'by_user_id' => $by->id]);
+            }
+        });
+
+        if ($approve) {
+            $to->notify(new LeadAssigned($t->lead->fresh(['account']), $by));
+        }
+        if ($t->requester !== null) {
+            $t->requester->notify(new Escalation(
+                ($approve ? 'Lead taken: ' : 'Lead not taken: ').$t->lead->contact_name,
+                $approve ? "{$by->name} gave it to {$to->name}." : "{$by->name}: {$remarks}",
+                "/leads/{$t->lead_id}",
+            ));
+        }
+    }
+
+    /**
+     * Sales Ops routes a lead whose PIN or city was in no cluster (section 7.2).
+     */
+    public function route(User $by, Lead $lead, Cluster $cluster): void
+    {
+        DB::transaction(function () use ($by, $lead, $cluster) {
+            $lead->update(['cluster_id' => $cluster->id]);
+            $lead->history()->create(['kind' => 'routed', 'remarks' => "Routed to {$cluster->region->name} · {$cluster->name}", 'by_user_id' => $by->id]);
+        });
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    private function rmsOf(Region $region): Collection
+    {
+        return User::where('role', Role::Rm->value)->where('active', true)
+            ->whereHas('regions', fn ($q) => $q->where('regions.id', $region->id))->get();
     }
 }
