@@ -821,6 +821,25 @@ As built (menu "Library", `/library`; also a phone tab for Clinical Apps and dea
 
 Tabs: Users & territory, Discount bands / MSP, Approval matrix, Product catalog, Picklists, Settings, Audit log. Header tiles: users, hospitals (and unverified), doctors (and consent %), last SAP sync, audit entries. Every change writes an audit row (who, when, old, new).
 
+As built (part 1, menu "Admin", `/admin`, Admin role only):
+
+- **Header tiles**: active users (and switched off), hospitals (and not verified), doctors (and % with consent on any channel), last SAP sync (and syncs with errors), audit entries in the last 30 days.
+- **Users & territory**:
+  - search and filter by role and status;
+  - **create** a user with name, work email, mobile (sign-in codes), role, manager, SAP sales employee code (or a dealer's SAP code), and territory: regions for an RM, clusters for a Sales Exec or Clinical Apps;
+  - a **temporary password shown once** to Admin;
+  - **edit** any of it, **switch off** (signed out everywhere, cannot sign in), and **new password** (shown once, signed out everywhere).
+
+  Rules:
+  - the hierarchy's (`crm:create-user`): an Exec, Clinical Apps or dealer reports to an RM, an RM to the NSM;
+  - mobile and email are unique;
+  - a dealer needs an active SAP customer of the Dealer group;
+  - Admin cannot switch themselves off or change their own role;
+  - a manager with active people under them is not switched off, nor given a role that cannot manage, until they are moved.
+- **Picklists**: every lookup list, with its active count. A value can be renamed, reordered, retired (kept on the records that use it, no longer offered) and restored; new values are added with a code made from the label. **Fixed lists** (lead status, qualification, quotation category, forecast status, Library types) take no new values and retire none. Values the CRM's own rules use (e.g. next action "None", the visit activity types, the "Dealer" lead source) cannot be retired. `crm:seed-lookups` never undoes Admin's edits.
+- **Audit log**: every Admin change (users, territory, passwords, picklists), with who, when, the action, the target and only the fields that changed (old → new). It is filterable by kind and by person. Passwords are never written, only that they changed.
+- Part 2 adds discount bands and MSP, the approval matrix, the product catalog and settings (the tabs show, greyed, until then).
+
 ## 24. Where the prototype and the requirements differ
 
 The prototype is accepted for screens and scope. Where it shows **less** than HWPL's written requirements, we build the requirement inside the prototype's layout. These are the known cases; each is listed in the pull request that builds it.
