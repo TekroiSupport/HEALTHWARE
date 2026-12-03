@@ -60,7 +60,7 @@ class SerialController extends Controller
             // the end-user PO lines a dealer order serves, by item
             'endUserLines' => $order instanceof DealerOrder ? $order->lines()->with('links.poLine.po')->get()
                 ->flatMap(fn ($l) => $l->links->map(fn ($k) => ['id' => $k->poLine->id, 'item' => $l->item_code,
-                    'label' => "{$k->poLine->po->reference()} · {$k->poLine->po->organisation} · ".(float) $k->quantity." linked"]))->unique('id')->values()->all() : [],
+                    'label' => "{$k->poLine->po->reference()} · {$k->poLine->po->organisation} · ".(float) $k->quantity.' linked']))->unique('id')->values()->all() : [],
             'base' => $order instanceof DealerOrder ? "/dealer-orders/{$order->id}" : "/orders/{$order->id}",
         ];
     }
