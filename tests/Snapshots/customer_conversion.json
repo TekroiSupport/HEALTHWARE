@@ -1,0 +1,35 @@
+{
+    "CardType": "cCustomer",
+    "PayTermsGrpCode": 1,
+    "BPAddresses": [
+        {
+            "AddressName": "Sunrise Hospital",
+            "AddressType": "bo_BillTo",
+            "Street": "Road No. 1, Banjara Hills",
+            "City": "Hyderabad",
+            "ZipCode": "500034",
+            "State": "TS",
+            "Country": "IN",
+            "GSTIN": "36AABCS1234F1Z5",
+            "GstType": "gstRegularTDSISD"
+        },
+        {
+            "AddressName": "Sunrise Hospital",
+            "AddressType": "bo_ShipTo",
+            "Street": "Plot 7, Gachibowli",
+            "City": "Hyderabad",
+            "ZipCode": "500032",
+            "State": "TS",
+            "Country": "IN",
+            "GSTIN": "36AABCS1234F1Z5",
+            "GstType": "gstRegularTDSISD"
+        }
+    ],
+    "BPFiscalTaxIDCollection": [
+        {
+            "Address": "",
+            "AddrType": "bo_ShipTo",
+            "TaxId0": "AABCS1234F"
+        }
+    ]
+}

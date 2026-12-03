@@ -48,4 +48,8 @@ return [
     'quote_warehouse' => env('CRM_QUOTE_WAREHOUSE', 'STK-WH'),
 
     'po_pi_tolerance_percent' => (float) env('CRM_PO_PI_TOLERANCE_PERCENT', 1),
+
+    // Credit check before a sales order (section 13, step 3, decision D25): HWPL keeps no credit
+    // limits in SAP, so an invoice overdue longer than this puts the order on Finance hold.
+    'credit_hold_overdue_days' => (int) env('CRM_CREDIT_HOLD_OVERDUE_DAYS', 90),
 ];

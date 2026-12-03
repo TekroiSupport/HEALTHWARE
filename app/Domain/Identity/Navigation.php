@@ -9,6 +9,9 @@ namespace App\Domain\Identity;
  * database. Each entry is [key, label]; the key is the route name prefix the
  * module registers when it is built. A module that is not built yet keeps its
  * entry, and the layout shows it as "Coming soon".
+ *
+ * "Orders" (customer PO to sales order, section 13) is not in the prototype: it sits after
+ * Quotations, and Finance decides customer creation and credit holds there.
  */
 final class Navigation
 {
@@ -21,6 +24,7 @@ final class Navigation
         'doctors' => 'Doctors',
         'opportunities' => 'Opportunities',
         'quotations' => 'Quotations',
+        'orders' => 'Orders',
         'approvals' => 'Approvals',
         'demos' => 'Demos',
         'toumai' => 'Toumai programme',
@@ -49,7 +53,7 @@ final class Navigation
 
     private const SALES = [
         'home', 'leads', 'universe', 'accounts', 'doctors', 'opportunities', 'quotations',
-        'approvals', 'demos', 'toumai', 'tenders', 'events', 'visit-plans', 'forecast',
+        'orders', 'approvals', 'demos', 'toumai', 'tenders', 'events', 'visit-plans', 'forecast',
         'targets', 'serials', 'library', 'reports',
     ];
 

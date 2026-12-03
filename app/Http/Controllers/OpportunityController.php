@@ -19,6 +19,7 @@ use App\Models\Principal;
 use App\Models\QuoteVersion;
 use App\Models\User;
 use App\Services\Opportunities;
+use App\Services\Orders;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -182,6 +183,7 @@ class OpportunityController extends Controller
             'demos' => DemoController::forOpportunity($user, $o->id),
             'canRequestDemo' => $mayWork && $o->stage->isOpen(),
             'forecast' => ForecastController::forOpportunity($user, $o),
+            'order' => $this->orderPanel($o, $mayWork),
             'opportunity' => [
                 'id' => $o->id,
                 'title' => $o->title,
@@ -286,6 +288,26 @@ class OpportunityController extends Controller
         return back()->with('status', "Opportunity moved to {$to->value} {$to->label()}.");
     }
 
+    /**
+     * The customer PO and sales order (section 13), for the opportunity screen.
+     *
+     * @return array<string, mixed>
+     */
+    private function orderPanel(Opportunity $o, bool $mayWork): array
+    {
+        $orders = app(Orders::class);
+        $r = $orders->live($o);
+
+        return [
+            'current' => $r === null ? null : [
+                'id' => $r->id, 'poNumber' => $r->po_number, 'poValue' => (float) $r->po_value,
+                'statusLabel' => $r->statusLabel(), 'orderNumber' => $r->orderNumber(),
+            ],
+            'canRecord' => $r === null && $mayWork && $o->stage->isOpen() && $o->channel !== 'dealer' && $orders->proformas($o)->isNotEmpty(),
+            'dealer' => $o->channel === 'dealer',
+        ];
+    }
+
     private function mayWork(User $user, Opportunity $o): bool
     {
         return $user->role->maySell() && ($o->owner_id === $user->id || LeadFlow::mayAssign($user->role));
@@ -354,6 +376,7 @@ class OpportunityController extends Controller
 
         return match ($h->kind) {
             'created' => 'Opportunity created at A Prospect ('.($labels['source'][$d['source'] ?? ''] ?? '—').')'.(isset($d['lead_id']) ? ', from a lead' : ''),
+            'order' => "Customer PO {$d['po_number']} recorded",
             'bom' => 'BOM changed: '.count($d['before'] ?? []).' → '.count($d['after'] ?? []).' lines',
             default => $h->from_stage.' '.Stage::from($h->from_stage)->label().' → '.$h->to_stage.' '.Stage::from($h->to_stage)->label()
                 .(isset($d['loss_reason']) ? ' · '.($labels['loss'][$d['loss_reason']] ?? $d['loss_reason']) : '')
