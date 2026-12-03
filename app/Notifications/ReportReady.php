@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Channels\MessagingChannel;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -20,7 +21,7 @@ class ReportReady extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return ['database', MessagingChannel::class];
     }
 
     /**

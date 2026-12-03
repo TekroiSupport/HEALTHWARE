@@ -63,4 +63,18 @@ return [
         'otp_template_id' => env('SMS_OTP_TEMPLATE_ID'),
     ],
 
+    /*
+     * WhatsApp Business [decision D14] (docs/SPEC.md section 17). "log" writes messages to the
+     * server log; "cloud" sends through the WhatsApp Business Platform (Cloud API).
+     */
+    'whatsapp' => [
+        'driver' => env('WHATSAPP_DRIVER', 'log'),
+        'url' => env('WHATSAPP_API_URL', 'https://graph.facebook.com'),
+        'version' => env('WHATSAPP_API_VERSION', 'v21.0'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'token' => env('WHATSAPP_TOKEN'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+    ],
+
 ];

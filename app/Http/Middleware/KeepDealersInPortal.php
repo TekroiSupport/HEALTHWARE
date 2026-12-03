@@ -16,7 +16,7 @@ class KeepDealersInPortal
 {
     /** Route names a dealer may use; a trailing dot allows the whole module. */
     private const ALLOWED = [
-        'dealer-home.', 'price-list.', 'dealer-pos.', 'dealer-leads.', 'secondary-sales.', 'service-requests.', 'coming-soon', 'notifications.open',
+        'dealer-home.', 'price-list.', 'dealer-pos.', 'dealer-leads.', 'secondary-sales.', 'service-requests.', 'coming-soon', 'notifications.open', 'my-notifications.',
         'dealer-orders.index', 'dealer-orders.show', 'dealer-orders.po-file', 'dealer-orders.items',
         'dealer-orders.create', 'dealer-orders.store', 'dealer-orders.edit', 'dealer-orders.update',
         'dealer-orders.po', 'dealer-orders.po-file-end-user', 'dealer-orders.po-create', 'dealer-orders.po-store',

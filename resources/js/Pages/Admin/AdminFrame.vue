@@ -15,6 +15,7 @@ const TABS = [
     ['catalog', 'Product catalog', '/admin/catalog'],
     ['picklists', 'Picklists', '/admin/picklists'],
     ['settings', 'Settings', '/admin/settings'],
+    ['messages', 'Messages', '/admin/messages'],
     ['audit', 'Audit log', '/admin/audit'],
 ];
 const n = (v) => (typeof v === 'number' ? v.toLocaleString('en-IN') : v);

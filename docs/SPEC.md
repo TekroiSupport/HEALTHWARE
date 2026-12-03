@@ -574,7 +574,7 @@ As built (Phase 7c):
 - **SAP is read after the page shows** (a deferred load), so Home never waits for SAP. If SAP cannot be read, the CRM figures and targets still show and the SAP part says so.
 - Clinical Apps have their clinical desk (section 23.7) and keep Home for today and overdue; Admin and dealers have none.
 - **Plan vs actual visits** (Phase 8a) for the period: visited of planned, missed, unplanned and km, linked to R23. The tender pipeline is in Tenders and report T01; the NSM's dashboard figure stays open PIs.
-- **Scheduled push.** On any report, "Send me this" daily, weekly (Monday) or monthly (the 1st), with the filters chosen. `crm:push-reports` runs at 07:10 and builds the report as an Excel file, as the person sees it that morning: daily and weekly cover this month so far, monthly the month that ended. The person gets an **in-app notification** with the file, kept 90 days. A report the person's role no longer allows is not sent. Email and WhatsApp delivery come with messaging (Phase 9, D14). "Sent to you" on Reports lists the subscriptions, each of which can be stopped.
+- **Scheduled push.** On any report, "Send me this" daily, weekly (Monday) or monthly (the 1st), with the filters chosen. `crm:push-reports` runs at 07:10 and builds the report as an Excel file, as the person sees it that morning: daily and weekly cover this month so far, monthly the month that ended. The person gets an **in-app notification** with the file, kept 90 days, and by email or WhatsApp if they chose that on "My notifications" (section 17). A report the person's role no longer allows is not sent. "Sent to you" on Reports lists the subscriptions, each of which can be stopped.
 
 ## 17. Notifications, WhatsApp and AI
 
@@ -582,6 +582,27 @@ As built (Phase 7c):
 - WhatsApp and email to customers only to contacts with consent for that channel; templates approved by HWPL.
 - Notifications fire on: lead assigned, approval needed/decided, demo approved/PCPNDT, follow-up due, escalation, failed posting on your record.
 - AI features (all drafts for human approval): follow-up message drafts (section 14), Account 360 summary, call note clean-up, "Ask TEKAI" question answering over the user's own scoped data. The AI sees only data the user may see.
+
+As built (messaging):
+
+- **One way out.** Every email and WhatsApp message goes through one service. It is checked, written to the message log ("queued"), then sent by the queue: tried three times, except a message the provider refuses outright, which fails at once with the provider's reason.
+- **The log** keeps, for each message:
+  - the recipient (doctor or staff member), channel and address;
+  - the template and the text as sent;
+  - who sent it and what it was about;
+  - its status: waiting, sent, delivered, read or failed, with the time and any error.
+- **WhatsApp [D14]** uses the WhatsApp Business Platform (Cloud API, `WHATSAPP_DRIVER=cloud`). The default `log` driver writes messages to the server log instead, until HWPL's account is connected.
+  - Business-initiated WhatsApp messages must use templates approved in WhatsApp Business, so every WhatsApp message here is a template, its placeholders sent as the template's parameters in order.
+  - Delivery statuses come back to `/webhooks/whatsapp`. Each callback is checked against the app secret's signature; a status only moves forward (sent, delivered, read), and "failed" does not undo a delivery.
+- **Templates** are kept by Admin (Admin → Messages): code, title, channel, who they are for (customers or staff), subject for email, the name approved in WhatsApp Business, language and text with placeholders such as `{{doctor}}`.
+  - A template is sent only once Admin approves it. Changing its text needs approving again. Code and channel never change.
+  - "Send me a test" sends it to the Admin, with each placeholder's name as its value.
+  - Every change is audited.
+- **To customers:** only to a doctor whose latest consent for that channel is a grant (section 8), with a valid number or address, an approved customer template and every placeholder filled. Withdrawn consent stops the next message. The follow-up drafts (section 14) use this.
+- **To staff:** every in-app notification can also come by email and WhatsApp. Each person chooses on "My notifications" (in the menu), which also lists their recent notifications.
+  - Email is sent as written; WhatsApp uses the `staff_notification` template (`{{title}}`, `{{body}}`, `{{link}}`), off until approved in WhatsApp Business and by Admin.
+  - A channel needs a valid address on the user.
+  - Pushed reports (section 16) arrive this way too, with a link to the file.
 
 ## 18. Open decisions (defaults assumed until HWPL decides)
 
@@ -841,7 +862,7 @@ As built (Clinical Apps):
 
 ### 23.8 Admin
 
-Tabs: Users & territory, Discount bands / MSP, Approval matrix, Product catalog, Picklists, Settings, Audit log. Header tiles: users, hospitals (and unverified), doctors (and consent %), last SAP sync, audit entries. Every change writes an audit row (who, when, old, new).
+Tabs: Users & territory, Discount bands / MSP, Approval matrix, Product catalog, Picklists, Settings, Messages (section 17), Audit log. Header tiles: users, hospitals (and unverified), doctors (and consent %), last SAP sync, audit entries. Every change writes an audit row (who, when, old, new).
 
 As built (part 1, menu "Admin", `/admin`, Admin role only):
 

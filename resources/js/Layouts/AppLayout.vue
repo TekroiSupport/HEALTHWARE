@@ -110,6 +110,7 @@ function href(item) {
                         </Link>
                     </li>
                 </ul>
+                <Link v-if="user" href="/my-notifications" class="mt-3 block rounded-md border-t border-line px-3 pt-3 pb-2 text-[15px] text-muted hover:bg-chip" @click="open = false">My notifications</Link>
                 <!-- on a phone with tabs, signing out is under More -->
                 <button v-if="user && tabs.length" type="button" class="mt-3 block w-full rounded-md border-t border-line px-3 pt-3 pb-2 text-left text-[15px] text-muted sm:hidden" @click="signOut">
                     Sign out · {{ user.name }}
