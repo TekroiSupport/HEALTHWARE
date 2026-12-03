@@ -404,6 +404,7 @@ Reports: demos scheduled and done by team member and model; demo-to-order conver
 - Target vs booked vs billed by principal and model, in real time.
 - Incentive accrued to date from the configured rules [decision D13].
 - Targets, forecasts and accruals lock at month end (Finance).
+- As built (checked in HWPL's SAP): targets are per Sales Exec and month, overall value plus value and quantity per principal, rolled up to quarters and the April–March year. Achievement is read live: a line's own sales employee counts, else the document's (about one invoice line in ten credits someone other than the header); values are line totals less any header discount, so net of GST; credit notes subtract; principal by the item's SAP manufacturer, items of no CRM principal under "Other". A Sales Exec's achievement needs their SAP sales employee code on their user. Incentives wait for HWPL's written policy [decision D13].
 
 ## 16. Reports and dashboards
 

@@ -228,4 +228,41 @@ class SapCatalog
 
         return array_map(fn ($v) => ['available' => $v['available'] ?? 0.0, 'onOrder' => $v['onOrder'] ?? 0.0], $out);
     }
+
+    /**
+     * Billed (invoices less credit notes) and booked (sales orders) by sales employee and
+     * manufacturer between two dates, net of GST and of any header discount, for target
+     * achievement (docs/SPEC.md section 15). A line's own sales employee counts, else the
+     * document's: about one invoice line in ten credits someone other than the header.
+     *
+     * @param  list<int>  $slpCodes
+     * @return list<array{slp: int, firm: int, kind: string, value: float, quantity: float}> kind: billed | credited | booked
+     */
+    public function achievement(array $slpCodes, string $from, string $to): array
+    {
+        if ($slpCodes === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($slpCodes), '?'));
+        $out = [];
+        // fixed document pairs: never from input
+        foreach (['billed' => ['OINV', 'INV1'], 'credited' => ['ORIN', 'RIN1'], 'booked' => ['ORDR', 'RDR1']] as $kind => [$head, $line]) {
+            $rows = DB::connection('sap')->select(
+                "SELECT TOP 20000 X.slp, X.FirmCode, SUM(X.net) AS value, SUM(X.Quantity) AS quantity FROM (
+                    SELECT CASE WHEN L.SlpCode > 0 THEN L.SlpCode ELSE H.SlpCode END AS slp, I.FirmCode,
+                        L.LineTotal * (1 - H.DiscPrcnt / 100) AS net, L.Quantity
+                    FROM {$line} L WITH (NOLOCK)
+                    JOIN {$head} H WITH (NOLOCK) ON H.DocEntry = L.DocEntry
+                    JOIN OITM I WITH (NOLOCK) ON I.ItemCode = L.ItemCode
+                    WHERE H.CANCELED = 'N' AND H.DocDate >= ? AND H.DocDate <= ?
+                ) X WHERE X.slp IN ({$in}) GROUP BY X.slp, X.FirmCode",
+                [$from, $to, ...$slpCodes],
+            );
+            foreach ($rows as $r) {
+                $out[] = ['slp' => (int) $r->slp, 'firm' => (int) $r->FirmCode, 'kind' => $kind, 'value' => (float) $r->value, 'quantity' => (float) $r->quantity];
+            }
+        }
+
+        return $out;
+    }
 }
