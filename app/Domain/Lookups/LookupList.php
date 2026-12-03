@@ -46,6 +46,7 @@ enum LookupList: string
     case Language = 'language';
     case Procedure = 'procedure';
     case EquipmentCategory = 'equipment_category';
+    case TenderPortal = 'tender_portal';
 
     public const OTHER = 'OTHER';
 
@@ -184,6 +185,11 @@ enum LookupList: string
                 'IOUS' => 'Intra-operative ultrasound', 'ULTRASOUND' => 'Ultrasound (other)', 'LITHOTRIPTER' => 'Lithotripter (ESWL)',
                 'INTRACORPOREAL_LITHO' => 'Intracorporeal lithotripter', 'LASER' => 'Surgical laser', 'ENDOSCOPY_TOWER' => 'Endoscopy tower',
                 'URETEROSCOPE' => 'Ureteroscope', 'SURGICAL_ROBOT' => 'Surgical robot', self::OTHER => 'Other',
+            ],
+            self::TenderPortal => [ // prototype: GeM, CPPP, State; the state portals HWPL bids on, to refine
+                'GEM' => 'GeM', 'CPPP' => 'CPPP (eProcure)', 'STATE' => 'State portal', 'TSMSIDC' => 'Telangana TSMSIDC',
+                'APMSIDC' => 'Andhra Pradesh APMSIDC', 'TNMSC' => 'Tamil Nadu TNMSC', 'KMSCL' => 'Kerala KMSCL', 'HSCC' => 'HSCC / AIIMS',
+                self::OTHER => 'Other',
             ],
             self::Language => [
                 'EN' => 'English', 'HI' => 'Hindi', 'TE' => 'Telugu', 'TA' => 'Tamil', 'KN' => 'Kannada', 'ML' => 'Malayalam',

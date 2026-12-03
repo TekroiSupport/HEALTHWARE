@@ -26,3 +26,6 @@ Schedule::command('crm:push-reports')->dailyAt('07:10')->timezone(config('app.ti
 
 // Universe fit scores, every night: doctors' KOL status and SAP links change outside the profile (section 23.2)
 Schedule::command('crm:fit-scores')->dailyAt('02:20')->timezone(config('app.timezone'))->withoutOverlapping();
+
+// Tender key dates: reminders each morning (section 23.4)
+Schedule::command('crm:tender-reminders')->dailyAt('08:05')->timezone(config('app.timezone'))->withoutOverlapping();

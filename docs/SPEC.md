@@ -573,7 +573,7 @@ As built (Phase 7c):
   - open quotations, MSP deviations of the period, the lead funnel by source, and receivables (outstanding and overdue).
 - **SAP is read after the page shows** (a deferred load), so Home never waits for SAP. If SAP cannot be read, the CRM figures and targets still show and the SAP part says so.
 - Clinical Apps keep their Home (today and overdue) until their clinical desk is built; Admin and dealers have none.
-- **Plan vs actual visits** (Phase 8a) for the period: visited of planned, missed, unplanned and km, linked to R23. Tenders are not built yet.
+- **Plan vs actual visits** (Phase 8a) for the period: visited of planned, missed, unplanned and km, linked to R23. The tender pipeline is in Tenders and report T01; the NSM's dashboard figure stays open PIs.
 - **Scheduled push.** On any report, "Send me this" daily, weekly (Monday) or monthly (the 1st), with the filters chosen. `crm:push-reports` runs at 07:10 and builds the report as an Excel file, as the person sees it that morning: daily and weekly cover this month so far, monthly the month that ended. The person gets an **in-app notification** with the file, kept 90 days. A report the person's role no longer allows is not sent. Email and WhatsApp delivery come with messaging (Phase 9, D14). "Sent to you" on Reports lists the subscriptions, each of which can be stopped.
 
 ## 17. Notifications, WhatsApp and AI
@@ -747,6 +747,27 @@ As built (menu "Universe", `/universe`; Admin has it too, to set the fit rules):
 - Log of pre-bid queries, competitor representations and corrigenda, with status and response due date.
 - EMD tracking: amount, instrument, submitted, refunded or forfeited.
 - Views by region and RM. Tender win rate report.
+
+As built (menu "Tenders", `/tenders`):
+
+- **Capture**:
+  - portal (lookup `tender_portal`: GeM, CPPP, state portals) and portal reference, unique per portal;
+  - title, and the buyer (a hospital the user sees, from the Universe);
+  - item, quantity, estimated value, principal, product offered;
+  - owner (a Sales Exec or RM in the user's team), and a linked opportunity of that buyer;
+  - the six key dates.
+- **Stages** (pure, `TenderRules`):
+  - Captured → Go / no-go with approver → Go · preparing bid → Bid submitted → Technical bid opened → Financial bid opened → Won or Lost;
+  - or No-go, or Cancelled by buyer (with the reason) at any open stage.
+
+  Bid submitted needs the bid due date, every clause answered, and the EMD submitted or exempt. Not qualified at the technical opening is Lost, with the reason. At the financial opening our price and rank, and the other bidders' prices and ranks, are recorded; only L1 wins.
+- **Go / no-go**: the Sales Exec recommends go or no-go with the reason and answers the checklist (eligibility, EMD capacity, L1 realistic). The approver sees the full checklist, which adds compliance ≥ 80% and no clause not complied. The RM decides, or the NSM above `CRM_TENDER_NSM_ABOVE` (₹1 Cr, as in the prototype). The approver agrees, or sends it back to Captured with remarks; never the one who recommended. Both are told in the app.
+- **Key dates** with reminders `CRM_TENDER_REMINDER_DAYS` (3, 1 and 0) days before each, once each, as pop-ups to the owner; the bid due date also to their manager (`crm:tender-reminders`, 08:05). A date moved by a corrigendum is reminded again.
+- **Compliance matrix**: clauses pasted from the tender document ("number | requirement", one a line), each with our response, its source (a Library item, or a note) and status (Complied, Deviation, Not complied, or no answer yet). The compliance % counts complied clauses only.
+- **Log** of pre-bid queries, competitor representations and corrigenda: date, clause, raised by, summary, response due (overdue shown), status (open, answered, closed) and the response.
+- **EMD**: amount, instrument (bank guarantee, demand draft, online, FDR), reference, valid until; not issued → submitted → refunded or forfeited, or exempt.
+- **Views**: open, closed or all, by bid due date, with a summary by region (NSM) or by person (RM); "waits for you" on those the user decides. Scope: owned within the user's team, or a buyer in their territory. A closed tender is read-only except for its linked opportunity.
+- **T01 Tender win rate** (Reports): per person, won and lost in the period (by result date), win rate by count and by estimated value, no-go, open now.
 
 ### 23.5 Toumai programme (robotic, after sale)
 
