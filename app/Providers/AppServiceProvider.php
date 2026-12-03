@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use Anthropic\Client as AnthropicClient;
+use App\Ai\ClaudeWriter;
+use App\Ai\FollowUpWriter;
+use App\Ai\NoAiWriter;
 use App\Messaging\CloudWhatsAppSender;
 use App\Messaging\LogWhatsAppSender;
 use App\Messaging\WhatsAppSender;
@@ -34,6 +38,15 @@ class AppServiceProvider extends ServiceProvider
                 (string) config('services.whatsapp.phone_number_id'), (string) config('services.whatsapp.token'),
             ),
             default => throw new InvalidArgumentException('Unknown WHATSAPP_DRIVER: '.config('services.whatsapp.driver')),
+        });
+
+        $this->app->bind(FollowUpWriter::class, fn () => match (config('services.ai.driver')) {
+            'none' => new NoAiWriter,
+            'anthropic' => new ClaudeWriter(
+                new AnthropicClient(apiKey: (string) config('services.ai.api_key'), requestOptions: ['timeout' => (float) config('services.ai.timeout'), 'maxRetries' => 2]),
+                (string) config('services.ai.model'),
+            ),
+            default => throw new InvalidArgumentException('Unknown AI_DRIVER: '.config('services.ai.driver')),
         });
     }
 

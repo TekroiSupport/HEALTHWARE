@@ -18,7 +18,7 @@ Clickable prototype for flow review: https://sivapolu.github.io/hwpl-crm-prototy
 
 ## Status
 
-Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders, Admin, the Clinical Apps desk, and messaging (email and WhatsApp, Phase 9). Still to come: the rest of Phase 9 (AI drafts and summaries, Ask TEKAI, the daily digest, nightly reconciliation) and the automatic deploy.
+Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders, Admin, the Clinical Apps desk, messaging (email and WhatsApp) and follow-up drafts (Phase 9). Still to come: the rest of Phase 9 (Account 360 summary, Ask TEKAI, the daily digest, nightly reconciliation) and the automatic deploy.
 
 ## Run it locally
 
@@ -39,6 +39,16 @@ Nothing runs on a server when a pull request is merged: there is no deploy pipel
 
 ### Every deploy
 
+After the new code is on the server:
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+```bash
+npm ci && npm run build
+```
+
 ```bash
 php artisan migrate --force
 ```
@@ -55,14 +65,14 @@ php artisan sap:preflight
 php artisan queue:restart
 ```
 
-`migrate` applies every database change since the last deploy, in order, so a first deploy after many merged pull requests needs nothing more. `crm:seed-lookups` adds new dropdown values and never changes values Admin edited.
+`composer install` and the build bring in new packages and screens. `migrate` applies every database change since the last deploy, in order, so a first deploy after many merged pull requests needs nothing more. `crm:seed-lookups` adds new dropdown values and never changes values Admin edited.
 
 ### Once, on the first deploy
 
 1. `.env` from `.env.example`: database, SAP (SQL read and Service Layer), SMS, mail, WhatsApp. Then `php artisan key:generate`.
 2. Two services:
    - `php artisan queue:work`: posts to SAP and sends notifications;
-   - `php artisan schedule:work` (or `schedule:run` every minute): SAP syncs, reminders, escalations, the forecast freeze, report push, fit scores and tender reminders.
+   - `php artisan schedule:work` (or `schedule:run` every minute): SAP syncs, reminders, escalations, the forecast freeze, report push, fit scores, tender reminders and follow-up drafts.
 3. Territory: `php artisan crm:import-territory territory.csv --apply` (below).
 4. SAP copies: `php artisan crm:sync-items --full`, `php artisan crm:sync-partners --full`, `php artisan crm:sync-sales-employees`, then `php artisan crm:seed-gst-rates --apply`.
 5. The first Admin user, with `crm:create-user` (below). Everyone else is created by Admin on the Admin screen.
@@ -76,7 +86,8 @@ php artisan queue:restart
    - set `WHATSAPP_DRIVER=cloud` and the account's values in `.env`;
    - point the account's webhook at `https://<crm address>/webhooks/whatsapp`, with the same verify token, subscribed to message statuses;
    - have each template approved in WhatsApp Business (the staff notification is `crm_staff_notification`), then approve it in Admin → Messages and use "Send me a test".
-8. Optional data loads: demo units (`crm:import-demo-units`) and bought hospital lists (`crm:import-universe`), each first without `--apply` to check the file.
+8. AI drafts, only once HWPL agrees [D28]: `AI_DRIVER=anthropic` and `ANTHROPIC_API_KEY` in `.env`. Without them, follow-ups use standard drafts. For follow-ups sent from Healthware's own number or address, approve the "Follow-up" templates in Admin → Messages (WhatsApp: `crm_follow_up`, approved in WhatsApp Business first).
+9. Optional data loads: demo units (`crm:import-demo-units`) and bought hospital lists (`crm:import-universe`), each first without `--apply` to check the file.
 
 ## Dropdown values and territory
 

@@ -455,6 +455,17 @@ As built (direct sales; dealer orders follow with section 12):
 - **Visit check-in** on the field app records GPS and time; distance feeds travel expenditure [decision D12].
 - **Week plan:** the Exec plans the week's visits by cluster; the RM approves before Monday; plan vs actual is reported.
 - **Implicit follow-up:** a nightly job finds leads and opportunities with no activity for N days (setting per stage) and **drafts** an email, WhatsApp message, call reminder or meeting request using the last interaction, stage, latest quotation, requirement, pending action, expected close date and previous messages. The Exec reviews, edits and approves before anything is sent; dismissing needs a reason; an ignored draft escalates to the RM. Sending logs the activity and schedules the next follow-up.
+- As built (implicit follow-up, Phase 9b, `/follow-ups`; on Home and Today as "follow-ups drafted for you"):
+  - **Nightly** (`crm:draft-follow-ups`, 03:10): a draft for each open lead and opportunity with an owner, quiet for at least the set days since its last completed activity (or since it was made), with nothing planned from today and no draft already waiting.
+    - Days (Admin settings): leads 7; early stages (A, B; robotic C1, C2) 14; late stages (C, D; robotic C3, C4) 7. Closed, won and converted records are not followed up. At most 300 a night, the quietest first.
+    - The owner is told in the app (and by email or WhatsApp if they chose that).
+  - **Kind:** a WhatsApp message when the opportunity's doctor agreed to WhatsApp and has a valid mobile; else an email on the same terms; else a meeting request once a quotation is issued or in negotiation; else a call reminder. Leads have no consent on file, so they get calls and meetings.
+  - **Text** from the facts in section 17: the AI drafts it [D28] or, with no AI or no usable answer, a standard text. Each draft says "AI draft" or "Standard draft" and shows "Why this draft" (its facts).
+  - **The owner decides**, only they can act on it:
+    - edit, then **send**: from Healthware's number or address when the follow-up template is approved (message log, section 17), else it opens in the owner's own WhatsApp or email. Either way only with the doctor's consent. It logs a completed Follow-up activity with the text and plans the next follow-up on the day chosen (default a week);
+    - or **plan** the call or meeting as an activity, with the talking points;
+    - or **dismiss** it with a reason.
+  - **Ignored drafts:** a draft waiting 2 days (setting) goes to the owner's manager once; RMs and the NSM see their team's waiting drafts ("Team").
 - **Offline:** the field app keeps today's plan, Account 360 for planned accounts, pinned library items and new entries on the phone, and syncs when back online. Conflicts are shown to the user, never silently overwritten.
 
 As built (Phase 8a, Visit plans, menu "Visit plans", `/visit-plans`):
@@ -582,6 +593,7 @@ As built (Phase 7c):
 - WhatsApp and email to customers only to contacts with consent for that channel; templates approved by HWPL.
 - Notifications fire on: lead assigned, approval needed/decided, demo approved/PCPNDT, follow-up due, escalation, failed posting on your record.
 - AI features (all drafts for human approval): follow-up message drafts (section 14), Account 360 summary, call note clean-up, "Ask TEKAI" question answering over the user's own scoped data. The AI sees only data the user may see.
+- As built (AI, Phase 9b): the AI is off by default (`AI_DRIVER=none`) [D28]. With `AI_DRIVER=anthropic`, follow-up drafts are written by Claude (`AI_MODEL`, default `claude-opus-5-5`, low effort, a JSON answer of subject and message; on a policy decline the API retries on its default fallback model). It receives only the draft's facts: follow-up type, the Exec's name, customer, hospital, city, record and stage, product, requirement, expected close, the issued quotation's number and validity, days without contact, the last interaction and its outcome, the pending action and up to three earlier follow-up messages. Never MSP, cost, margin or amounts. Any error, refusal, empty or over-long answer gives the standard draft. The AI never sends, approves, prices or routes anything.
 
 As built (messaging):
 
@@ -635,6 +647,7 @@ As built (messaging):
 | D25 | Credit check before an order (SAP has no credit limits for any customer) | an open invoice more than 90 days past due puts the order on Finance hold (`CRM_CREDIT_HOLD_OVERDUE_DAYS`); Finance releases or rejects with remarks | Finance |
 | D26 | Who approves a dealer order | the RM over the person who raised it; the NSM when a line is below MSP or an RM or the NSM raised it | NSM |
 | D27 | Dealer prices in the portal (SAP has no clear dealer list: most dealers are on "GI Equipment Buying Price", HWPL's own buying price, and on "RW Dealer PL" the dealer price is above the "GI Equipment MRP" list for the items priced on both) | only SAP price lists named in `CRM_DEALER_PRICE_LISTS` (default "RW Dealer PL"); a dealer on any other list sees no price and cannot order until HWPL sets one | Sales Support / Finance |
+| D28 | AI provider for drafts, and what may be sent to it | off (`AI_DRIVER=none`: standard drafts) until HWPL agrees; then Claude (Anthropic API), sent only the facts of a follow-up the Exec may see (customer and hospital name, stage, issued quotation number, last interaction), never MSP, cost, margin or amounts | Leadership / IT |
 
 ## 19. SAP-side prerequisites
 

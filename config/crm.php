@@ -88,4 +88,15 @@ return [
     'library_share_days' => (int) env('CRM_LIBRARY_SHARE_DAYS', 14),
 
     'travel_rate_per_km' => is_numeric(env('CRM_TRAVEL_RATE_PER_KM')) ? (float) env('CRM_TRAVEL_RATE_PER_KM') : null,
+
+    /*
+     * Implicit follow-up (docs/SPEC.md section 14): days without activity before a follow-up is
+     * drafted (leads; early stages A, B, C1, C2; late stages C, D, C3, C4), days a draft may wait
+     * before the owner's manager is told, and the most drafted in one night.
+     */
+    'follow_up_days_lead' => (int) env('CRM_FOLLOW_UP_DAYS_LEAD', 7),
+    'follow_up_days_early' => (int) env('CRM_FOLLOW_UP_DAYS_EARLY', 14),
+    'follow_up_days_late' => (int) env('CRM_FOLLOW_UP_DAYS_LATE', 7),
+    'follow_up_escalate_days' => (int) env('CRM_FOLLOW_UP_ESCALATE_DAYS', 2),
+    'follow_up_max_per_run' => (int) env('CRM_FOLLOW_UP_MAX_PER_RUN', 300),
 ];

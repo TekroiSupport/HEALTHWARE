@@ -51,7 +51,7 @@ class HandleInertiaRequests extends Middleware
             'popups' => fn () => $role === null ? [] : $request->user()->unreadNotifications()
                 ->where('data', 'like', '%"popup":true%')->latest()->limit(3)->get()
                 ->map(fn ($n) => ['id' => $n->id, 'title' => $n->data['title'] ?? '', 'body' => $n->data['body'] ?? ''])->all(),
-            'flash' => ['status' => $request->session()->get('status')],
+            'flash' => ['status' => $request->session()->get('status'), 'open' => $request->session()->get('open')],
         ];
     }
 

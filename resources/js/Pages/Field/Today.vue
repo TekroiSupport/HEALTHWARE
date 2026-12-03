@@ -106,7 +106,7 @@ const chip = (on) => (on ? 'border-brand bg-brand text-brand-ink' : 'border-line
 const open360 = ref(null);
 
 // what waits for this approver (prototype "Approvals waiting" and "Plan review"), decided here even offline
-const waiting = computed(() => p.value.waiting ?? { quotes: 0, plans: [] });
+const waiting = computed(() => p.value.waiting ?? { quotes: 0, plans: [], followUps: 0 });
 const openPlan = ref(null);
 const returning = ref(null);
 const reason = ref('');
@@ -139,11 +139,15 @@ function decidePlan(plan, approve) {
             {{ plural(pending.length, 'change', 'changes') }} waiting in Sync<span v-if="field.syncing"> · sending…</span> ›
         </a>
 
-        <section v-if="waiting.quotes || waiting.plans.length" class="mt-4 rounded-xl border border-brand bg-card">
+        <section v-if="waiting.quotes || waiting.plans.length || waiting.followUps" class="mt-4 rounded-xl border border-brand bg-card">
             <h2 class="border-b border-line px-4 py-3 font-semibold">Waiting for you</h2>
             <a v-if="waiting.quotes" href="/approvals" class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                 <span><span class="text-xl font-semibold">{{ waiting.quotes }}</span> {{ waiting.quotes === 1 ? 'quotation' : 'quotations' }} to approve</span>
                 <span class="text-brand">Open ›</span>
+            </a>
+            <a v-if="waiting.followUps" href="/follow-ups" class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+                <span><span class="text-xl font-semibold">{{ waiting.followUps }}</span> {{ waiting.followUps === 1 ? 'follow-up' : 'follow-ups' }} drafted for you</span>
+                <span class="text-brand">Review ›</span>
             </a>
             <ul class="divide-y divide-line">
                 <li v-for="plan in waiting.plans" :key="plan.id" class="px-4 py-3">

@@ -29,3 +29,6 @@ Schedule::command('crm:fit-scores')->dailyAt('02:20')->timezone(config('app.time
 
 // Tender key dates: reminders each morning (section 23.4)
 Schedule::command('crm:tender-reminders')->dailyAt('08:05')->timezone(config('app.timezone'))->withoutOverlapping();
+
+// follow-up drafts for quiet leads and opportunities, before the day starts (docs/SPEC.md section 14)
+Schedule::command('crm:draft-follow-ups')->dailyAt('03:10')->timezone(config('app.timezone'))->withoutOverlapping();

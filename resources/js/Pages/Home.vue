@@ -6,6 +6,7 @@ defineProps({
     notifications: { type: Array, default: () => [] },
     today: { type: Array, default: () => [] },
     overdue: { type: Array, default: () => [] },
+    followUps: { type: Number, default: 0 },
     dashboard: { type: String, default: null },
     crm: { type: Object, default: null },
     sap: { type: Object, default: null },
@@ -44,6 +45,10 @@ defineProps({
         </section>
 
         <div class="space-y-6">
+            <Link v-if="followUps" href="/follow-ups" class="flex items-center justify-between gap-3 rounded-xl border border-brand bg-card px-4 py-3">
+                <span><span class="text-xl font-semibold">{{ followUps }}</span> {{ followUps === 1 ? 'follow-up' : 'follow-ups' }} drafted for you</span>
+                <span class="text-brand">Review ›</span>
+            </Link>
             <section v-if="overdue.length" class="rounded-xl border border-bad bg-card">
                 <h2 class="border-b border-line px-4 py-3 font-semibold text-bad">Overdue · {{ overdue.length }}</h2>
                 <ul class="divide-y divide-line">

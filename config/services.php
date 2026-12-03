@@ -77,4 +77,16 @@ return [
         'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
     ],
 
+    /*
+     * AI drafts (docs/SPEC.md section 17): "none" uses the standard drafts; "anthropic" has Claude
+     * write them. Drafts only: a person reviews and decides. Turn on only once HWPL agrees that
+     * the facts of a follow-up (customer name, hospital, stage, quotation) go to the AI provider.
+     */
+    'ai' => [
+        'driver' => env('AI_DRIVER', 'none'),
+        'model' => env('AI_MODEL', 'claude-opus-5-5'),
+        'api_key' => env('ANTHROPIC_API_KEY'),
+        'timeout' => (float) env('AI_TIMEOUT', 60),
+    ],
+
 ];
