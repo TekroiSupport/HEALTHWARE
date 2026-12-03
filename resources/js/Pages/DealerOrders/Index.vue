@@ -23,6 +23,10 @@ const tabClass = (t) => (tab.value === t ? 'border-brand font-semibold text-bran
             <Link href="/end-user-pos/new" class="rounded-lg border border-line bg-card px-3 py-2 text-sm">+ End-user PO</Link>
         </div>
     </div>
+    <div v-if="!portal" class="mt-3 flex flex-wrap gap-4 text-sm">
+        <Link href="/secondary-sales" class="text-brand underline">Dealers' secondary sales</Link>
+        <Link href="/service-requests" class="text-brand underline">Dealers' service requests</Link>
+    </div>
 
     <section v-if="waiting.length" class="mt-6 rounded-xl border border-line bg-card">
         <h2 class="border-b border-line px-4 py-3 font-semibold">Waiting for you</h2>

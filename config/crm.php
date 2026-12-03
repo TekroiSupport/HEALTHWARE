@@ -58,5 +58,8 @@ return [
     // "GI Equipment Buying Price", HWPL's own buying price) sees no prices until HWPL sets one.
     'dealer_price_lists' => array_values(array_filter(array_map('trim', explode(',', (string) env('CRM_DEALER_PRICE_LISTS', 'RW Dealer PL'))))),
 
+    // Healthware responds to a dealer's service request within this many hours (prototype: 72 h).
+    'service_response_hours' => (int) env('CRM_SERVICE_RESPONSE_HOURS', 72),
+
     'credit_hold_overdue_days' => (int) env('CRM_CREDIT_HOLD_OVERDUE_DAYS', 90),
 ];

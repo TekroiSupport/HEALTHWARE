@@ -216,7 +216,7 @@ function saveProfile() {
                     </div>
                     <div><dt class="text-muted">City · PIN</dt><dd>{{ lead.city }}{{ lead.pin ? ` · ${lead.pin}` : '' }}</dd></div>
                     <div><dt class="text-muted">Product interest</dt><dd>{{ lead.interest }}</dd></div>
-                    <div><dt class="text-muted">Source</dt><dd>{{ lead.source }}<template v-if="event"> · <Link :href="`/events/${event.id}`" class="text-brand underline">{{ event.name }}</Link></template></dd></div>
+                    <div><dt class="text-muted">Source</dt><dd>{{ lead.source }}<template v-if="lead.referredBy"> · {{ lead.referredBy }}</template><template v-if="event"> · <Link :href="`/events/${event.id}`" class="text-brand underline">{{ event.name }}</Link></template></dd></div>
                     <div class="sm:col-span-2"><dt class="text-muted">Current requirement</dt><dd>{{ lead.requirement ?? '—' }}</dd></div>
                     <div v-if="lead.coldCallReason"><dt class="text-muted">Cold-call reason</dt><dd>{{ lead.coldCallReason }}</dd></div>
                     <div v-if="lead.closureReason"><dt class="text-muted">Closure reason</dt><dd>{{ lead.closureReason }}</dd></div>

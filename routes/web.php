@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\DealerOrderController;
 use App\Http\Controllers\DealerPortalController;
+use App\Http\Controllers\DealerRequestController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\EventController;
@@ -165,6 +166,19 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::get('/dealer', [DealerPortalController::class, 'home'])->name('dealer-home.index');
         Route::get('/dealer/prices', [DealerPortalController::class, 'prices'])->name('price-list.index');
         Route::get('/dealer/orders', [DealerOrderController::class, 'index'])->name('dealer-pos.index');
+        Route::get('/dealer/leads', [DealerRequestController::class, 'leads'])->name('dealer-leads.index');
+        Route::post('/dealer/leads', [DealerRequestController::class, 'storeLead'])->name('dealer-leads.store');
+    });
+
+    // Secondary sales and service requests: sent by dealers, handled by Healthware (section 12)
+    Route::get('/secondary-sales', [DealerRequestController::class, 'sales'])->name('secondary-sales.index');
+    Route::get('/service-requests', [DealerRequestController::class, 'services'])->name('service-requests.index');
+    Route::get('/service-requests/{service}', [DealerRequestController::class, 'showService'])->whereNumber('service')->name('service-requests.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/secondary-sales', [DealerRequestController::class, 'storeSale'])->name('secondary-sales.store');
+        Route::post('/secondary-sales/{sale}/decide', [DealerRequestController::class, 'decideSale'])->whereNumber('sale')->name('secondary-sales.decide');
+        Route::post('/service-requests', [DealerRequestController::class, 'storeService'])->name('service-requests.store');
+        Route::post('/service-requests/{service}/move', [DealerRequestController::class, 'moveService'])->whereNumber('service')->name('service-requests.move');
     });
 
     // Serial traceability and installations (section 12)
