@@ -246,6 +246,16 @@ Used for robotic surgery systems (for example MicroPort Toumai). Same opportunit
 
 Robotic fields: product/system, account, HCP, country, city, hotspot (Y/N), city type, Region, Cluster, leader, competition (multi-select), account type, DoI curve, risk appetite, financial capability, stage, probability (default by stage [decision D9], editable), month of purchase, user, influencer, gatekeeper, decision maker (contact lookups), remarks.
 
+As built (Phase 6a; the Toumai programme R1–R5 follows in 6b):
+
+- **Creating**: an opportunity is created as Standard (A) or **Robotic (C1)**; the pipeline is chosen once. A robotic one asks for its C1 fields on the same form (country, city type, hotspot, leader). The city comes from the account, Region and Cluster from its cluster, and the account type from the account's classification. The C1 gate is checked when it is created.
+- **Robotic section** on the opportunity: every robotic field, and the milestones the gates need, each logged with a date. These are the surgeon discussion or presentation (with what was discussed), the demo, case video or CoE visit (with which it was), and the negotiations with surgeon, purchase and finance. **Only the Sales Exec who owns the opportunity confirms the surgeon is convinced** (C3).
+- **Gates** (pure, `RoboticGate`) are cumulative, and moves go one stage at a time. Any open stage can go to E (lost). Only the RM or NSM reopens a closed robotic deal, to C1–C4.
+- **C5** needs the customer PO (recorded as in section 13) and **at least `CRM_ROBOTIC_ADVANCE_PERCENT` (10%) of its value received in SAP since the PI was issued**. HWPL takes advances as on-account incoming payments, and some as down payment invoices, so both count. The receipts read are shown on the opportunity. If SAP cannot be read, C5 waits.
+- **Probability**: each stage's default [D9] is set on entering it. An Exec's own figure is kept. The weighted value of a robotic deal uses it.
+- **Board**: Opportunities has a "Standard A–F / Robotic C1–C5" switch, as in the prototype.
+- **R11** (`/opportunities/robotic-report`, linked from the robotic board): every robotic field per opportunity in the user's scope, counts and value by stage, open and weighted totals, and a CSV download.
+
 ### 7.5 Win and loss
 
 - **Win:** order reference, value, items, quantity, principal, customer/dealer, expected invoicing. Requires the SAP sales order number.

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * An opportunity (docs/SPEC.md section 7.3). Created and changed only through App\Services\Opportunities.
@@ -92,7 +93,23 @@ class Opportunity extends Model
 
     public function weightedValue(): float
     {
-        return (float) $this->expected_value * $this->stage->weight();
+        // robotic: the probability the Exec set, by default the stage's [D9]
+        $probability = $this->pipeline === 'robotic' ? $this->robotic?->probability : null;
+
+        return (float) $this->expected_value * ($probability !== null && $this->stage->isOpen() ? $probability / 100 : $this->stage->weight());
+    }
+
+    public function isRobotic(): bool
+    {
+        return $this->pipeline === 'robotic';
+    }
+
+    /**
+     * @return HasOne<OpportunityRobotic, $this>
+     */
+    public function robotic(): HasOne
+    {
+        return $this->hasOne(OpportunityRobotic::class);
     }
 
     /**

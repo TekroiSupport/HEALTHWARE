@@ -11,13 +11,18 @@ const props = defineProps({
     list: { type: Object, default: null },
     stage: { type: String, default: null },
     canCreate: { type: Boolean, required: true },
+    pipeline: { type: String, default: 'standard' },
 });
 
 const page = usePage();
 const status = computed(() => page.props.flash?.status);
 
 function go(params) {
-    router.get('/opportunities', { view: props.view === 'list' ? 'list' : undefined, mine: props.mine ? 1 : undefined, stage: props.stage ?? undefined, ...params }, { preserveState: false });
+    router.get(
+        '/opportunities',
+        { view: props.view === 'list' ? 'list' : undefined, mine: props.mine ? 1 : undefined, stage: props.stage ?? undefined, pipeline: props.pipeline === 'robotic' ? 'robotic' : undefined, ...params },
+        { preserveState: false },
+    );
 }
 </script>
 
@@ -27,7 +32,7 @@ function go(params) {
         <div>
             <h1 class="text-2xl font-semibold">Opportunities</h1>
             <p class="mt-1 text-muted">
-                {{ totals.total }} opportunities · {{ totals.open }} open · {{ money(totals.openValue) }} · {{ money(totals.weighted) }} weighted
+                {{ totals.total }} {{ totals.total === 1 ? 'opportunity' : 'opportunities' }} · {{ totals.open }} open · {{ money(totals.openValue) }} · {{ money(totals.weighted) }} weighted
             </p>
         </div>
         <Link v-if="canCreate" href="/opportunities/new" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink">+ New opportunity</Link>
@@ -36,12 +41,17 @@ function go(params) {
     <p v-if="status" class="mt-4 rounded-lg bg-chip px-3 py-2 text-sm" role="status">{{ status }}</p>
 
     <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
+        <nav class="flex gap-1 rounded-lg bg-chip p-1" aria-label="Pipeline">
+            <button type="button" class="rounded-md px-3 py-1.5" :class="pipeline === 'standard' ? 'bg-card font-semibold shadow-sm' : ''" :aria-pressed="pipeline === 'standard'" @click="go({ pipeline: undefined, stage: undefined })">Standard A–F</button>
+            <button type="button" class="rounded-md px-3 py-1.5" :class="pipeline === 'robotic' ? 'bg-card font-semibold shadow-sm' : ''" :aria-pressed="pipeline === 'robotic'" @click="go({ pipeline: 'robotic', stage: undefined })">Robotic C1–C5</button>
+        </nav>
         <nav class="flex gap-1 rounded-lg bg-chip p-1" aria-label="View">
             <button type="button" class="rounded-md px-3 py-1.5" :class="view === 'board' ? 'bg-card font-semibold shadow-sm' : ''" :aria-pressed="view === 'board'" @click="go({ view: undefined, stage: undefined })">Kanban</button>
             <button type="button" class="rounded-md px-3 py-1.5" :class="view === 'list' ? 'bg-card font-semibold shadow-sm' : ''" :aria-pressed="view === 'list'" @click="go({ view: 'list' })">List</button>
         </nav>
         <label class="flex items-center gap-2"><input type="checkbox" :checked="mine" @change="go({ mine: mine ? undefined : 1 })" /> Mine only</label>
-        <span class="text-muted">Weighted = value × stage weight (A 10% · B 30% · C 50% · D 70%)</span>
+        <span v-if="pipeline === 'robotic'" class="text-muted">Weighted = value × probability (by default C1 10% · C2 25% · C3 50% · C4 75%) · <Link href="/opportunities/robotic-report" class="text-brand underline">Robotic report (R11)</Link></span>
+        <span v-else class="text-muted">Weighted = value × stage weight (A 10% · B 30% · C 50% · D 70%)</span>
     </div>
 
     <div v-if="view === 'board'" class="mt-4 flex gap-3 overflow-x-auto pb-2">
@@ -60,7 +70,7 @@ function go(params) {
                     </Link>
                 </li>
                 <li v-if="col.count > col.cards.length">
-                    <Link :href="`/opportunities?view=list&stage=${col.stage}`" class="block px-1 text-sm text-brand underline">+{{ col.count - col.cards.length }} more in list view</Link>
+                    <Link :href="`/opportunities?view=list&stage=${col.stage}${pipeline === 'robotic' ? '&pipeline=robotic' : ''}`" class="block px-1 text-sm text-brand underline">+{{ col.count - col.cards.length }} more in list view</Link>
                 </li>
                 <li v-if="col.count === 0" class="px-1 py-2 text-sm text-muted">None</li>
             </ul>

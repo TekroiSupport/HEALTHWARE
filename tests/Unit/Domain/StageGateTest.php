@@ -23,6 +23,11 @@ class StageGateTest extends TestCase
             'D' => ['F', 'E'],
             'E' => [],
             'F' => [],
+            'C1' => ['C2', 'E'],
+            'C2' => ['C3', 'E'],
+            'C3' => ['C4', 'E'],
+            'C4' => ['C5', 'E'],
+            'C5' => [],
         ];
 
         foreach (Stage::cases() as $from) {

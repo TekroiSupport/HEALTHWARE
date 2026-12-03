@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Activities\ActivityRules;
+use App\Domain\Identity\Role;
 use App\Domain\Leads\LeadFlow;
 use App\Domain\Leads\LeadStatus;
 use App\Domain\Lookups\LookupList;
+use App\Domain\Opportunities\RoboticGate;
 use App\Domain\Opportunities\Stage;
 use App\Domain\Opportunities\StageGate;
 use App\Domain\Quotations\QuoteCategory;
@@ -20,6 +22,7 @@ use App\Models\QuoteVersion;
 use App\Models\User;
 use App\Services\Opportunities;
 use App\Services\Orders;
+use App\Services\Robotics;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +30,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Opportunities, stages A to F (docs/SPEC.md sections 7.3 and 7.5; board from the accepted prototype).
@@ -45,16 +49,24 @@ class OpportunityController extends Controller
         $view = $request->query('view') === 'list' ? 'list' : 'board';
         $mine = $request->boolean('mine');
         $stage = Stage::tryFrom((string) $request->query('stage'));
-        $base = Opportunity::query()->visibleTo($user)->when($mine, fn (Builder $q) => $q->where('owner_id', $user->id));
+        $robotic = $request->query('pipeline') === 'robotic';
+        $base = Opportunity::query()->visibleTo($user)->when($mine, fn (Builder $q) => $q->where('owner_id', $user->id))
+            ->where('pipeline', $robotic ? 'robotic' : 'standard');
+        $open = $robotic ? Stage::openRobotic() : Stage::open();
         $labels = $this->labels();
 
         $totals = (clone $base)->toBase()->selectRaw(
             "COUNT(*) AS total,
-             SUM(CASE WHEN stage IN ('A','B','C','D') THEN 1 ELSE 0 END) AS open_count,
-             SUM(CASE WHEN stage IN ('A','B','C','D') THEN expected_value ELSE 0 END) AS open_value,
+             SUM(CASE WHEN stage IN ('A','B','C','D','C1','C2','C3','C4') THEN 1 ELSE 0 END) AS open_count,
+             SUM(CASE WHEN stage IN ('A','B','C','D','C1','C2','C3','C4') THEN expected_value ELSE 0 END) AS open_value,
              SUM(CASE stage WHEN 'A' THEN expected_value * 0.1 WHEN 'B' THEN expected_value * 0.3
                  WHEN 'C' THEN expected_value * 0.5 WHEN 'D' THEN expected_value * 0.7 ELSE 0 END) AS weighted"
         )->first();
+        if ($robotic) {
+            // robotic: weighted by each opportunity's own probability [D9]
+            $totals->weighted = (clone $base)->whereIn('stage', array_map(fn ($s) => $s->value, $open))->with('robotic')->limit(2000)->get()
+                ->sum(fn (Opportunity $o) => $o->weightedValue());
+        }
 
         $card = fn (Opportunity $o) => [
             'id' => $o->id,
@@ -76,6 +88,7 @@ class OpportunityController extends Controller
         $props = [
             'view' => $view,
             'mine' => $mine,
+            'pipeline' => $robotic ? 'robotic' : 'standard',
             'totals' => [
                 'total' => (int) $totals->total,
                 'open' => (int) $totals->open_count,
@@ -87,7 +100,7 @@ class OpportunityController extends Controller
 
         if ($view === 'board') {
             $columns = [];
-            foreach ([...Stage::open(), Stage::F, Stage::E] as $s) {
+            foreach ([...$open, $robotic ? Stage::C5 : Stage::F, Stage::E] as $s) {
                 $q = (clone $base)->where('stage', $s->value);
                 $columns[] = [
                     'stage' => $s->value,
@@ -98,7 +111,8 @@ class OpportunityController extends Controller
                         ->withMax(['activities as last_activity_at' => fn ($q) => $q->where('status', 'COMPLETED')], 'starts_at')
                         ->orderByDesc('expected_value')->limit(self::CARDS_PER_STAGE)->get()->map($card),
                     'next' => match ($s) {
-                        Stage::A => 'B', Stage::B => 'C', Stage::C => 'D', Stage::D => 'F', default => null
+                        Stage::A => 'B', Stage::B => 'C', Stage::C => 'D', Stage::D => 'F',
+                        Stage::C1 => 'C2', Stage::C2 => 'C3', Stage::C3 => 'C4', Stage::C4 => 'C5', default => null
                     },
                 ];
             }
@@ -167,7 +181,9 @@ class OpportunityController extends Controller
         [$data, $lines] = $this->validated($request, null, $lead === null);
         $o = $this->opportunities->create($user, $data, $lines, $lead);
 
-        return redirect()->route('opportunities.show', $o)->with('status', $lead ? 'Lead converted. The opportunity is at stage A.' : 'Opportunity created at stage A.');
+        $where = "stage {$o->stage->value}";
+
+        return redirect()->route('opportunities.show', $o)->with('status', $lead ? "Lead converted. The opportunity is at {$where}." : "Opportunity created at {$where}.");
     }
 
     public function show(Request $request, int $opportunity): Response
@@ -176,7 +192,8 @@ class OpportunityController extends Controller
         $o = $this->visible($request, $opportunity)->load(['account.cluster.region:id,name', 'doctor:id,name', 'principal:id,name', 'owner:id,name', 'lines', 'history.by:id,name', 'lead:id,contact_name']);
         $labels = $this->labels();
         $mayWork = $this->mayWork($user, $o);
-        $facts = $this->opportunities->facts($o);
+        // the robotic advance is read from SAP only when C5 is the next step
+        $facts = $this->opportunities->facts($o, ['withAdvance' => $o->stage === Stage::C4 && $mayWork]);
 
         return Inertia::render('Opportunities/Show', [
             'activities' => ActivityController::panel($request->user(), 'opportunity_id', $o->id),
@@ -193,6 +210,7 @@ class OpportunityController extends Controller
                 'doctorId' => $o->doctor_id,
                 'principal' => $o->principal->name,
                 'channel' => $o->channel,
+                'pipeline' => $o->pipeline,
                 'stage' => $o->stage->value,
                 'stageLabel' => $o->stage->label(),
                 'value' => (float) $o->expected_value,
@@ -223,7 +241,8 @@ class OpportunityController extends Controller
                 'label' => $s->label(),
                 'missing' => $s === Stage::E ? [] : StageGate::missing($s, $facts),
                 'reopen' => ! $o->stage->isOpen(),
-            ], StageGate::choices($o->stage, $user->role)) : [],
+            ], StageGate::choices($o->stage, $user->role, $o->isRobotic())) : [],
+            'robotic' => $o->isRobotic() ? $this->roboticPanel($o, $mayWork, $facts) : null,
             'options' => [
                 'lossReasons' => Lookup::options(LookupList::LossReason),
                 'competitors' => Lookup::options(LookupList::Competitor),
@@ -268,6 +287,114 @@ class OpportunityController extends Controller
         $this->opportunities->update($request->user(), $o, $data, $lines);
 
         return redirect()->route('opportunities.show', $o)->with('status', 'Opportunity saved.');
+    }
+
+    public function saveRobotic(Request $request, int $opportunity): RedirectResponse
+    {
+        $user = $request->user();
+        $o = $this->visible($request, $opportunity)->load('robotic', 'account');
+        abort_unless($o->isRobotic() && $this->mayWork($user, $o) && $o->stage->isOpen(), 403);
+        $date = ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'];
+        $data = $request->validate([
+            'country' => ['required', 'string', 'max:60'],
+            'city' => ['required', 'string', 'max:80'],
+            'city_type' => ['nullable', Lookup::rule(LookupList::CityType)],
+            'hotspot' => ['nullable', 'boolean'],
+            'leader_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('company', $user->company)->where('active', true)],
+            'surgeon_discussion_on' => $date,
+            'surgeon_discussion_note' => ['nullable', 'required_with:surgeon_discussion_on', 'string', 'max:500'],
+            'user_name' => ['nullable', 'string', 'max:120'],
+            'influencer' => ['nullable', 'string', 'max:120'],
+            'gatekeeper' => ['nullable', 'string', 'max:120'],
+            'decision_maker' => ['nullable', 'string', 'max:120'],
+            'competition' => ['nullable', 'array', 'max:10'],
+            'competition.*' => [Lookup::rule(LookupList::RoboticCompetitor)],
+            'risk_appetite' => ['nullable', Lookup::rule(LookupList::RatingLmh)],
+            'financial_capability' => ['nullable', Lookup::rule(LookupList::RatingLmh)],
+            'conviction_on' => $date,
+            'conviction_kind' => ['nullable', 'required_with:conviction_on', Rule::in(array_keys(RoboticGate::CONVICTION))],
+            'doi' => ['nullable', Lookup::rule(LookupList::DoiCurve)],
+            'conviction_confirmed' => ['boolean'],
+            'nego_surgeon_on' => $date,
+            'nego_purchase_on' => $date,
+            'nego_finance_on' => $date,
+            'probability' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'purchase_month' => ['nullable', 'date_format:Y-m'],
+        ], ['surgeon_discussion_note.required_with' => 'Say what was discussed.', 'conviction_kind.required_with' => 'Say whether it was a demo, case video or CoE visit.']);
+        // only the Sales Exec who owns it confirms the surgeon is convinced (C3)
+        if (($data['conviction_confirmed'] ?? false) && $o->robotic?->conviction_confirmed_at === null && $o->owner_id !== $user->id) {
+            return back()->withErrors(['conviction_confirmed' => 'Only the Sales Exec who owns the opportunity confirms this.']);
+        }
+        app(Robotics::class)->save($user, $o, $data);
+
+        return back()->with('status', 'Robotic details saved.');
+    }
+
+    /**
+     * R11, the robotic opportunity report C1 to C5 (section 16), in the user's scope.
+     */
+    public function roboticReport(Request $request): Response|StreamedResponse
+    {
+        $user = $request->user();
+        $labels = [
+            'cityType' => array_column(Lookup::options(LookupList::CityType), 'label', 'code'),
+            'competitor' => array_column(Lookup::options(LookupList::RoboticCompetitor), 'label', 'code'),
+            'rating' => array_column(Lookup::options(LookupList::RatingLmh), 'label', 'code'),
+            'doi' => array_column(Lookup::options(LookupList::DoiCurve), 'label', 'code'),
+            'class' => array_column(Lookup::options(LookupList::AccountClassification), 'label', 'code'),
+        ];
+        $rows = Opportunity::query()->visibleTo($user)->where('pipeline', 'robotic')
+            ->with(['account.cluster.region', 'owner:id,name', 'principal:id,name', 'robotic.leader:id,name', 'doctor:id,name'])
+            ->orderBy('stage')->orderByDesc('expected_value')->limit(1000)->get()
+            ->map(function (Opportunity $o) use ($labels) {
+                $r = $o->robotic;
+
+                return [
+                    'id' => $o->id, 'title' => $o->title, 'system' => $o->principal->name, 'account' => $o->account->name, 'hcp' => $o->contact(),
+                    'country' => $r?->country, 'city' => $r?->city, 'cityType' => $labels['cityType'][$r?->city_type] ?? null,
+                    'hotspot' => $r?->hotspot === null ? null : ($r->hotspot ? 'Yes' : 'No'),
+                    'region' => $o->account->cluster->region->name, 'cluster' => $o->account->cluster->name, 'leader' => $r?->leader?->name,
+                    'competition' => implode(', ', array_map(fn ($c) => $labels['competitor'][$c] ?? $c, $r?->competition ?? [])),
+                    'accountType' => $labels['class'][$o->account->classification] ?? $o->account->classification,
+                    'doi' => $labels['doi'][$r?->doi] ?? null, 'riskAppetite' => $labels['rating'][$r?->risk_appetite] ?? null,
+                    'financialCapability' => $labels['rating'][$r?->financial_capability] ?? null,
+                    'stage' => $o->stage->value, 'stageLabel' => $o->stage->label(),
+                    'probability' => $o->stage->isOpen() ? ($r?->probability ?? RoboticGate::defaultProbability($o->stage)) : ($o->stage->isWon() ? 100 : 0),
+                    'month' => $r?->purchase_month, 'value' => (float) $o->expected_value, 'weighted' => round($o->weightedValue(), 2),
+                    'user' => $r?->user_name, 'influencer' => $r?->influencer, 'gatekeeper' => $r?->gatekeeper, 'decisionMaker' => $r?->decision_maker,
+                    'owner' => $o->owner?->name, 'remarks' => $o->remarks,
+                ];
+            });
+
+        if ($request->query('format') === 'csv') {
+            $columns = ['id' => 'Opportunity', 'title' => 'Title', 'system' => 'Product / system', 'account' => 'Account', 'hcp' => 'HCP', 'country' => 'Country',
+                'city' => 'City', 'cityType' => 'City type', 'hotspot' => 'Hotspot', 'region' => 'Region', 'cluster' => 'Cluster', 'leader' => 'Leader',
+                'competition' => 'Competition', 'accountType' => 'Account type', 'doi' => 'DoI curve', 'riskAppetite' => 'Risk appetite',
+                'financialCapability' => 'Financial capability', 'stage' => 'Stage', 'probability' => 'Probability %', 'month' => 'Month of purchase',
+                'value' => 'Value', 'weighted' => 'Weighted', 'user' => 'User', 'influencer' => 'Influencer', 'gatekeeper' => 'Gatekeeper',
+                'decisionMaker' => 'Decision maker', 'owner' => 'Owner', 'remarks' => 'Remarks'];
+
+            return response()->streamDownload(function () use ($rows, $columns) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, array_values($columns), escape: '');
+                foreach ($rows as $row) {
+                    // a leading = + - @ would run as a formula in a spreadsheet
+                    fputcsv($out, array_map(fn ($k) => preg_replace('/^([=+\-@])/', "'$1", (string) ($row[$k] ?? '')), array_keys($columns)), escape: '');
+                }
+                fclose($out);
+            }, 'robotic-report-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+        }
+
+        return Inertia::render('Opportunities/RoboticReport', [
+            'rows' => $rows->values(),
+            'totals' => [
+                'count' => $rows->count(),
+                'open' => (float) $rows->filter(fn ($r) => in_array($r['stage'], ['C1', 'C2', 'C3', 'C4'], true))->sum('value'),
+                'weighted' => (float) $rows->filter(fn ($r) => in_array($r['stage'], ['C1', 'C2', 'C3', 'C4'], true))->sum('weighted'),
+                'byStage' => collect(['C1', 'C2', 'C3', 'C4', 'C5', 'E'])->map(fn ($s) => ['stage' => $s, 'label' => Stage::from($s)->label(),
+                    'count' => $rows->where('stage', $s)->count(), 'value' => (float) $rows->where('stage', $s)->sum('value')])->values(),
+            ],
+        ]);
     }
 
     public function move(Request $request, int $opportunity): RedirectResponse
@@ -346,6 +473,12 @@ class OpportunityController extends Controller
             'expected_close_on' => ['required', 'date_format:Y-m-d', $existing ? 'nullable' : 'after_or_equal:today'],
             'source' => [$needsSource ? 'required' : 'nullable', Lookup::rule(LookupList::LeadSource)],
             'remarks' => ['nullable', 'string', 'max:2000'],
+            // robotic systems start at C1 with their C1 fields (section 7.4); the pipeline is chosen once
+            'pipeline' => ['nullable', Rule::in(['standard', 'robotic'])],
+            'robotic.country' => ['exclude_unless:pipeline,robotic', 'required', 'string', 'max:60'],
+            'robotic.city_type' => ['exclude_unless:pipeline,robotic', 'required', Lookup::rule(LookupList::CityType)],
+            'robotic.hotspot' => ['exclude_unless:pipeline,robotic', 'required', 'boolean'],
+            'robotic.leader_id' => ['exclude_unless:pipeline,robotic', 'required', 'integer', Rule::exists('users', 'id')->where('company', $user->company)->where('active', true)],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.product' => ['required', Lookup::rule(LookupList::ProductCategory)],
             'lines.*.description' => ['required', 'string', 'max:200'],
@@ -353,6 +486,9 @@ class OpportunityController extends Controller
             'lines.*.unit_value' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
         ], [
             'contact_name.required_without' => 'Choose a doctor at the account, or type the contact\'s name.',
+            'robotic.city_type.required' => 'Choose the city type.',
+            'robotic.hotspot.required' => 'Say whether the city is a hotspot.',
+            'robotic.leader_id.required' => 'Choose the leader.',
             'lines.required' => 'Add at least one BOM line.',
             'lines.min' => 'Add at least one BOM line.',
             'lines.*.description.required' => 'Describe each line.',
@@ -361,6 +497,11 @@ class OpportunityController extends Controller
 
         $lines = $data['lines'];
         unset($data['lines']);
+        $robotic = $existing === null && ($data['pipeline'] ?? 'standard') === 'robotic' ? ($data['robotic'] ?? []) : null;
+        unset($data['pipeline'], $data['robotic']);
+        if ($existing === null) {
+            $data['robotic'] = $robotic;
+        }
         if (! $needsSource) {
             unset($data['source']);
         }
@@ -376,8 +517,9 @@ class OpportunityController extends Controller
         $d = $h->details ?? [];
 
         return match ($h->kind) {
-            'created' => 'Opportunity created at A Prospect ('.($labels['source'][$d['source'] ?? ''] ?? '—').')'.(isset($d['lead_id']) ? ', from a lead' : ''),
+            'created' => 'Opportunity created at '.($h->to_stage ?? 'A').' '.Stage::from($h->to_stage ?? 'A')->label().' ('.($labels['source'][$d['source'] ?? ''] ?? '—').')'.(isset($d['lead_id']) ? ', from a lead' : ''),
             'order' => "Customer PO {$d['po_number']} recorded",
+            'robotic' => 'Robotic details updated',
             'bom' => 'BOM changed: '.count($d['before'] ?? []).' → '.count($d['after'] ?? []).' lines',
             default => $h->from_stage.' '.Stage::from($h->from_stage)->label().' → '.$h->to_stage.' '.Stage::from($h->to_stage)->label()
                 .(isset($d['loss_reason']) ? ' · '.($labels['loss'][$d['loss_reason']] ?? $d['loss_reason']) : '')
@@ -401,6 +543,58 @@ class OpportunityController extends Controller
             'principals' => Principal::where('company', $user->company)->where('active', true)->orderBy('name')->get(['id', 'name']),
             'products' => Lookup::options(LookupList::ProductCategory),
             'sources' => Lookup::options(LookupList::LeadSource),
+            'cityTypes' => Lookup::options(LookupList::CityType),
+            'leaders' => $this->leaders($user),
+        ];
+    }
+
+    /**
+     * Who can lead a robotic deal: the company's sales people.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    private function leaders(User $user): array
+    {
+        return User::where('company', $user->company)->where('active', true)->whereIn('role', [Role::Exec->value, Role::Rm->value, Role::Nsm->value])
+            ->orderBy('name')->limit(500)->get(['id', 'name'])->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->all();
+    }
+
+    /**
+     * The robotic tab (section 7.4).
+     *
+     * @param  array<string, mixed>  $facts
+     * @return array<string, mixed>
+     */
+    private function roboticPanel(Opportunity $o, bool $mayWork, array $facts): array
+    {
+        $o->loadMissing('robotic.leader', 'robotic.confirmer');
+        $r = $o->robotic;
+        $date = fn ($d) => $d?->toDateString();
+
+        return [
+            'fields' => [
+                'country' => $r?->country, 'city' => $r?->city, 'city_type' => $r?->city_type, 'hotspot' => $r?->hotspot, 'leader_id' => $r?->leader_id,
+                'surgeon_discussion_on' => $date($r?->surgeon_discussion_on), 'surgeon_discussion_note' => $r?->surgeon_discussion_note,
+                'user_name' => $r?->user_name, 'influencer' => $r?->influencer, 'gatekeeper' => $r?->gatekeeper, 'decision_maker' => $r?->decision_maker,
+                'competition' => $r?->competition ?? [], 'risk_appetite' => $r?->risk_appetite, 'financial_capability' => $r?->financial_capability,
+                'conviction_on' => $date($r?->conviction_on), 'conviction_kind' => $r?->conviction_kind, 'doi' => $r?->doi,
+                'conviction_confirmed' => $r?->conviction_confirmed_at !== null,
+                'nego_surgeon_on' => $date($r?->nego_surgeon_on), 'nego_purchase_on' => $date($r?->nego_purchase_on), 'nego_finance_on' => $date($r?->nego_finance_on),
+                'probability' => $r?->probability, 'purchase_month' => $r?->purchase_month,
+            ],
+            'confirmedBy' => $r?->confirmer?->name,
+            'accountType' => Lookup::where('list', LookupList::AccountClassification->value)->where('code', $o->account->classification)->value('label') ?? $o->account->classification,
+            'region' => $o->account->cluster->region->name.' · '.$o->account->cluster->name,
+            'advanceReceipts' => $o->stage === Stage::C4 && $mayWork ? app(Robotics::class)->advance($o)['receipts'] : [],
+            'canEdit' => $mayWork && $o->stage->isOpen(),
+            'options' => [
+                'cityTypes' => Lookup::options(LookupList::CityType),
+                'competitors' => Lookup::options(LookupList::RoboticCompetitor),
+                'ratings' => Lookup::options(LookupList::RatingLmh),
+                'doi' => Lookup::options(LookupList::DoiCurve),
+                'conviction' => array_map(fn ($code, $label) => ['code' => $code, 'label' => $label], array_keys(RoboticGate::CONVICTION), RoboticGate::CONVICTION),
+                'leaders' => $mayWork ? $this->leaders(request()->user()) : [],
+            ],
         ];
     }
 

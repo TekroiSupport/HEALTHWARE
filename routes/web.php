@@ -105,12 +105,14 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     // Opportunities, stages A to F (docs/SPEC.md sections 7.3 and 7.5)
     Route::get('/opportunities', [OpportunityController::class, 'index'])->name('opportunities.index');
     Route::get('/opportunities/{opportunity}', [OpportunityController::class, 'show'])->whereNumber('opportunity')->name('opportunities.show');
+    Route::get('/opportunities/robotic-report', [OpportunityController::class, 'roboticReport'])->name('opportunities.robotic-report');
     Route::middleware('sales.write')->group(function () {
         Route::get('/opportunities/new', [OpportunityController::class, 'create'])->name('opportunities.create');
         Route::post('/opportunities', [OpportunityController::class, 'store'])->name('opportunities.store');
         Route::get('/opportunities/{opportunity}/edit', [OpportunityController::class, 'edit'])->whereNumber('opportunity')->name('opportunities.edit');
         Route::put('/opportunities/{opportunity}', [OpportunityController::class, 'update'])->whereNumber('opportunity')->name('opportunities.update');
         Route::post('/opportunities/{opportunity}/move', [OpportunityController::class, 'move'])->whereNumber('opportunity')->name('opportunities.move');
+        Route::put('/opportunities/{opportunity}/robotic', [OpportunityController::class, 'saveRobotic'])->whereNumber('opportunity')->name('opportunities.robotic');
     });
 
     // Quotations (docs/SPEC.md section 9)
