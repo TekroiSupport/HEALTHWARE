@@ -18,7 +18,7 @@ Clickable prototype for flow review: https://sivapolu.github.io/hwpl-crm-prototy
 
 ## Status
 
-Phase 0 (foundation) in progress: project setup, sign-in (password + SMS code), and Region/Cluster/dropdown masters done. Build order is in `docs/SPEC.md` section 22.
+Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders and Admin. Still to come: the Clinical Apps desk, Phase 9 (WhatsApp and AI) and the automatic deploy.
 
 ## Run it locally
 
@@ -32,6 +32,47 @@ php artisan test
 ```
 
 For local work without SQL Server, set `DB_CONNECTION=sqlite` in `.env`.
+
+## Deploying
+
+Nothing runs on a server when a pull request is merged: there is no deploy pipeline yet (planned in `docs/SPEC.md` section 20). Until there is, whoever deploys runs the steps below. Every step can be run again safely.
+
+### Every deploy
+
+```bash
+php artisan migrate --force
+```
+
+```bash
+php artisan crm:seed-lookups
+```
+
+```bash
+php artisan sap:preflight
+```
+
+```bash
+php artisan queue:restart
+```
+
+`migrate` applies every database change since the last deploy, in order, so a first deploy after many merged pull requests needs nothing more. `crm:seed-lookups` adds new dropdown values and never changes values Admin edited.
+
+### Once, on the first deploy
+
+1. `.env` from `.env.example`: database, SAP (SQL read and Service Layer), SMS, mail. Then `php artisan key:generate`.
+2. Two services:
+   - `php artisan queue:work`: posts to SAP and sends notifications;
+   - `php artisan schedule:work` (or `schedule:run` every minute): SAP syncs, reminders, escalations, the forecast freeze, report push, fit scores and tender reminders.
+3. Territory: `php artisan crm:import-territory territory.csv --apply` (below).
+4. SAP copies: `php artisan crm:sync-items --full`, `php artisan crm:sync-partners --full`, `php artisan crm:sync-sales-employees`, then `php artisan crm:seed-gst-rates --apply`.
+5. The first Admin user, with `crm:create-user` (below). Everyone else is created by Admin on the Admin screen.
+6. On the Admin screen:
+   - discount bands for each principal (Discount bands / MSP);
+   - settings;
+   - picklists.
+
+   In Universe: Fit rules → "Start from the suggested rule" for each principal.
+7. Optional data loads: demo units (`crm:import-demo-units`) and bought hospital lists (`crm:import-universe`), each first without `--apply` to check the file.
 
 ## Dropdown values and territory
 
@@ -51,7 +92,7 @@ php artisan crm:import-territory territory.csv
 php artisan crm:import-territory territory.csv --apply
 ```
 
-## Items and discount bands (until SAP is connected)
+## Items (until SAP is connected)
 
 Quotations price items from the CRM's copy of SAP items (MRP, MSP, cost). Until the SAP sync fills it, load a CSV with the columns `item_code, name, part_number, principal, product, mrp, msp, cost, ultrasound`. `database/sample/items.csv` has made-up prices for testing only.
 
@@ -59,7 +100,7 @@ Quotations price items from the CRM's copy of SAP items (MRP, MSP, cost). Until 
 php artisan crm:import-items items.csv --apply
 ```
 
-Set each principal's discount bands (Richard Wolf's come from the spec). Example: up to 12% the Sales Exec, up to 25% the RM, above that Sales Support.
+Discount bands are set by Admin (Admin → Discount bands / MSP). The command does the same, for scripts. Example: up to 12% the Sales Exec, up to 25% the RM, above that Sales Support.
 
 ```bash
 php artisan crm:set-discount-bands EMS --band=12:none --band=25:RM --band=:SUPPORT
@@ -67,7 +108,11 @@ php artisan crm:set-discount-bands EMS --band=12:none --band=25:RM --band=:SUPPO
 
 ## First users
 
-Until the Admin screens exist, create users on the server. Create the reporting line from the top: the NSM, then the RMs, then their Sales Execs.
+Create the first Admin on the server; after that Admin creates users on the Admin screen (Users & territory). The commands below do the same, for scripts. Create the reporting line from the top: the NSM, then the RMs, then their Sales Execs.
+
+```bash
+php artisan crm:create-user it.admin@healthwareindia.com "IT Admin" ADMIN 9000000000
+```
 
 ```bash
 php artisan crm:create-user nsm@healthwareindia.com "Rajiv Menon" NSM 9000000001

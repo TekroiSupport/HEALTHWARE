@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Sap\SapDocumentLookup;
 use App\Sap\SqlDocumentLookup;
+use App\Services\Settings;
 use App\Sms\LogSmsSender;
 use App\Sms\SmsSender;
 use Illuminate\Support\ServiceProvider;
@@ -29,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // business settings Admin changed override config/crm.php (docs/SPEC.md section 23.8)
+        Settings::apply();
     }
 }

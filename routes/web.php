@@ -4,6 +4,7 @@ use App\Domain\Identity\Navigation;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminMastersController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\DealerLoginController;
 use App\Http\Controllers\Auth\LoginController;
@@ -84,6 +85,13 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::post('/picklists', [AdminController::class, 'addValue'])->name('admin.picklists.add');
         Route::put('/picklists/{lookup}', [AdminController::class, 'updateValue'])->whereNumber('lookup')->name('admin.picklists.update');
         Route::get('/audit', [AdminController::class, 'audit'])->name('admin.audit');
+        Route::get('/bands', [AdminMastersController::class, 'bands'])->name('admin.bands');
+        Route::put('/bands/{principal}', [AdminMastersController::class, 'saveBands'])->whereNumber('principal')->name('admin.bands.save');
+        Route::get('/approvals', [AdminMastersController::class, 'matrix'])->name('admin.matrix');
+        Route::get('/catalog', [AdminMastersController::class, 'catalog'])->name('admin.catalog');
+        Route::put('/catalog/{item}', [AdminMastersController::class, 'updateItem'])->where('item', '[A-Za-z0-9\-_.\/]{1,50}')->name('admin.catalog.update');
+        Route::get('/settings', [AdminMastersController::class, 'settings'])->name('admin.settings');
+        Route::put('/settings/{key}', [AdminMastersController::class, 'saveSetting'])->where('key', '[a-z_]{1,60}')->name('admin.settings.save');
     });
 
     // Tenders (section 23.4)

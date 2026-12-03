@@ -281,8 +281,10 @@ class QuotesTest extends TestCase
         $this->artisan('crm:set-discount-bands', ['principal' => 'EMS', '--band' => ['20:none', '10:RM']])
             ->expectsOutput('Band limits must go up, between 0 and 100.')->assertFailed();
         $this->artisan('crm:set-discount-bands', ['principal' => 'EMS', '--band' => ['10:boss']])->assertFailed();
-        $this->artisan('crm:set-discount-bands', ['principal' => 'EMS', '--band' => ['12:none', '25:RM', ':NSM']])
-            ->expectsOutput('EMS: up to 12% → Sales Exec; up to 25% → Regional Manager; above → National Sales Manager')
+        // the NSM is not a band approver: a discount routed "to the NSM" by band would have no approval step
+        $this->artisan('crm:set-discount-bands', ['principal' => 'EMS', '--band' => ['12:none', '25:RM', ':NSM']])->assertFailed();
+        $this->artisan('crm:set-discount-bands', ['principal' => 'EMS', '--band' => ['12:none', '25:RM', ':SUPPORT']])
+            ->expectsOutput('EMS: up to 12% → Sales Exec; up to 25% → Regional Manager; above → Sales Support')
             ->assertSuccessful();
     }
 }
