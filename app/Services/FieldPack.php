@@ -6,6 +6,8 @@ use App\Domain\Activities\ActivityRules;
 use App\Domain\Identity\MobileNumber;
 use App\Domain\Lookups\LookupList;
 use App\Domain\Opportunities\Stage;
+use App\Domain\Quotations\QuoteWorkflow;
+use App\Domain\Visits\VisitPlanRules;
 use App\Domain\Visits\VisitRules;
 use App\Http\Controllers\ActivityController;
 use App\Models\Account;
@@ -13,7 +15,9 @@ use App\Models\Activity;
 use App\Models\Doctor;
 use App\Models\Lookup;
 use App\Models\Opportunity;
+use App\Models\QuoteVersion;
 use App\Models\User;
+use App\Models\VisitPlan;
 
 /**
  * What the field app keeps on the phone (docs/SPEC.md section 14, "Offline"): today's plan and
@@ -53,6 +57,7 @@ final class FieldPack
             'accounts360' => $this->accounts360($user, $accountIds->all(), $labels),
             'myAccounts' => Account::query()->visibleTo($user)->orderBy('accounts.name')->limit(2000)
                 ->get(['accounts.id', 'accounts.name', 'accounts.city'])->map(fn (Account $a) => ['id' => $a->id, 'name' => $a->name, 'city' => $a->city])->all(),
+            'waiting' => $this->waiting($user),
             'options' => [
                 'outcomes' => Lookup::options(LookupList::CallOutcome),
                 'nextActions' => Lookup::options(LookupList::NextAction),
@@ -60,6 +65,41 @@ final class FieldPack
                 'maxAccuracy' => VisitRules::MAX_ACCURACY_M,
             ],
         ];
+    }
+
+    /**
+     * What waits for this user to decide (prototype "Approvals waiting"): quotations to approve,
+     * and the week plans of their team. The plans are kept in full so they can be decided offline.
+     *
+     * @return array{quotes: int, plans: list<array<string, mixed>>}
+     */
+    private function waiting(User $user): array
+    {
+        if (! $user->role->maySell()) {
+            return ['quotes' => 0, 'plans' => []];
+        }
+        $approvals = app(QuoteApprovals::class);
+        $quotes = QuoteVersion::query()->visibleTo($user)->where('status', QuoteWorkflow::PENDING)->with('opportunity:id,owner_id')
+            ->limit(200)->get()->filter(fn (QuoteVersion $v) => $approvals->mayDecide($user, $v))->count();
+
+        $plans = VisitPlan::query()->visibleTo($user)->where('status', VisitPlanRules::SUBMITTED)->where('owner_id', '!=', $user->id)
+            ->with(['owner:id,name,manager_id', 'visits' => fn ($q) => $q->with('account:id,name,cluster_id', 'account.cluster:id,name')->orderBy('starts_at')])
+            ->orderBy('week_start')->limit(20)->get()
+            ->filter(fn (VisitPlan $p) => Visits::isApprover($user, $p))
+            ->map(fn (VisitPlan $p) => [
+                'id' => $p->id,
+                'owner' => $p->owner->name,
+                'week' => 'Week of '.$p->week_start->format('j M'),
+                'visits' => $p->visits->count(),
+                'submittedAt' => $p->submitted_at?->format('D j M, H:i'),
+                'late' => ! VisitPlanRules::beforeWeek($p->submitted_at?->format('Y-m-d H:i:s'), $p->week_start->toDateString()),
+                'days' => $p->visits->groupBy(fn (Activity $a) => $a->starts_at->format('D j M'))
+                    ->map(fn ($g, $day) => ['day' => $day, 'clusters' => $g->map(fn ($a) => $a->account?->cluster?->name)->filter()->unique()->values()->all(),
+                        'visits' => $g->map(fn (Activity $a) => ['time' => $a->starts_at->format('H:i'), 'account' => $a->account?->name, 'purpose' => $a->subject])->values()->all()])
+                    ->values()->all(),
+            ])->values()->all();
+
+        return ['quotes' => $quotes, 'plans' => $plans];
     }
 
     /**

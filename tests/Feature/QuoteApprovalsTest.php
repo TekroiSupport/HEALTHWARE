@@ -26,6 +26,7 @@ use App\Services\QueueWorker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Fakes\FakeSapLookup;
@@ -379,5 +380,39 @@ class QuoteApprovalsTest extends TestCase
 
         $bp = QueueItem::where('doc_type', 'business_partner')->sole()->payload;
         $this->assertSame([3001, 103, 'TS', 'UN_REGSTD_PARTY'], [$bp['Series'], $bp['GroupCode'], $bp['BPAddresses'][0]['State'], $bp['BPAddresses'][0]['GSTIN']]);
+    }
+
+    public function test_decisions_made_on_the_phone_offline_apply_only_if_the_version_is_unchanged(): void
+    {
+        $at = now()->subMinutes(20)->toIso8601String();
+        $push = fn (User $u, QuoteVersion $v, string $action, string $seen, ?string $remarks = null) => $this->as($u)->postJson('/today/sync', [
+            'client_id' => (string) Str::uuid(), 'kind' => 'quote_decision',
+            'payload' => ['version_id' => $v->id, 'action' => $action, 'remarks' => $remarks, 'seen_step' => $seen, 'at' => $at],
+        ]);
+        $v = $this->submitted([['item_code' => 'RW-T30', 'quantity' => 1, 'discount_percent' => 22, 'msp_reason' => 'Storz offer']]);
+
+        // Today tells each approver what waits for them
+        $this->as($this->rm)->get('/today/pack')->assertJsonPath('waiting.quotes', 1);
+        $this->as($this->nsm)->get('/today/pack')->assertJsonPath('waiting.quotes', 0);
+
+        // the RM decided on the phone while it waited for the RM: applied
+        $push($this->rm, $v, 'approve', 'RM')->assertJson(['status' => 'applied', 'message' => "Approved: {$v->quote_no} v1. The Sales Exec has been told."]);
+        $this->assertSame('Pending NSM', $v->fresh()->statusLabel());
+        // a second phone of the RM still showing the RM step: the version moved on, nothing applied
+        $push($this->rm, $v, 'send_back', 'RM', 'Too low')->assertJson(['status' => 'conflict', 'canKeepMine' => false,
+            'message' => 'This quotation changed while you were offline: it is now Pending NSM. Your decision was not applied.']);
+        $this->assertSame('Pending NSM', $v->fresh()->statusLabel());
+
+        // the same rules as on the screen: a send-back needs remarks; only the step's approver decides
+        $push($this->nsm, $v, 'send_back', 'NSM')->assertJson(['status' => 'failed'])->assertJsonPath('errors.remarks', 'Say why, so the Sales Exec knows what to change.');
+        $push($this->support, $v, 'approve', 'NSM')->assertJson(['status' => 'failed', 'message' => 'This quotation is not waiting for you.']);
+        $push($this->otherRm, $v, 'approve', 'NSM')->assertJson(['status' => 'failed', 'message' => 'This quotation is not one you can see.']);
+        $this->as($this->rm)->postJson('/today/sync', ['client_id' => (string) Str::uuid(), 'kind' => 'quote_decision',
+            'payload' => ['version_id' => $v->id, 'action' => 'delete', 'seen_step' => 'NSM', 'at' => $at]])->assertJson(['status' => 'failed']);
+
+        $push($this->nsm, $v, 'approve', 'NSM')->assertJson(['status' => 'applied']);
+        $this->assertSame('APPROVED', $v->fresh()->status);
+        $this->assertSame(['submitted', 'approve', 'approve'], $v->approvals()->orderBy('id')->pluck('action')->all());
+        $this->assertSame(QuoteDecided::class, $this->exec->notifications()->latest()->first()->type);
     }
 }
