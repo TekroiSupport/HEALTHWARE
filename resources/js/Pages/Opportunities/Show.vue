@@ -18,6 +18,7 @@ const props = defineProps({
     canRequestDemo: { type: Boolean, default: false },
     forecast: { type: Object, default: null },
     order: { type: Object, default: () => ({ current: null, canRecord: false, dealer: false }) },
+    dealer: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -190,7 +191,7 @@ function submit() {
 
             <section class="rounded-xl border border-line bg-card">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-                    <h2 class="font-semibold">Customer PO and order</h2>
+                    <h2 class="font-semibold">{{ dealer ? 'End-user PO and dealer order' : 'Customer PO and order' }}</h2>
                     <Link v-if="order.canRecord" :href="`/opportunities/${o.id}/order/new`" class="text-sm font-medium text-brand underline">+ Record customer PO</Link>
                 </div>
                 <div v-if="order.current" class="flex flex-wrap items-start justify-between gap-2 p-4 text-sm">
@@ -200,8 +201,27 @@ function submit() {
                     </div>
                     <p class="font-medium">{{ money(order.current.poValue) }}</p>
                 </div>
-                <p v-else-if="order.dealer" class="p-4 text-muted">Dealer orders are recorded with the dealer order.</p>
-                <p v-else class="p-4 text-muted">No customer PO yet. It is recorded against an issued Proforma Invoice.</p>
+                <p v-else-if="!dealer" class="p-4 text-muted">No customer PO yet. It is recorded against an issued Proforma Invoice.</p>
+                <template v-if="dealer">
+                    <div v-if="dealer.canRaise" class="flex flex-wrap gap-3 px-4 pt-3 text-sm">
+                        <Link :href="`/end-user-pos/new?opportunity=${o.id}`" class="font-medium text-brand underline">+ End-user PO</Link>
+                        <Link :href="`/dealer-orders/new?opportunity=${o.id}`" class="font-medium text-brand underline">+ Dealer order</Link>
+                    </div>
+                    <p v-if="!dealer.endUserPos.length && !dealer.orders.length" class="p-4 text-muted">No end-user PO or dealer order yet.</p>
+                    <ul class="divide-y divide-line text-sm">
+                        <li v-for="p in dealer.endUserPos" :key="`p${p.id}`" class="flex flex-wrap justify-between gap-2 p-4">
+                            <Link :href="`/end-user-pos/${p.id}`" class="font-medium hover:text-brand">End-user PO {{ p.poNumber }} · via {{ p.dealer }}</Link>
+                            <span class="font-medium">{{ money(p.total) }}</span>
+                        </li>
+                        <li v-for="d in dealer.orders" :key="`d${d.id}`" class="flex flex-wrap justify-between gap-2 p-4">
+                            <div>
+                                <Link :href="`/dealer-orders/${d.id}`" class="font-medium hover:text-brand">Dealer order {{ d.ref }} · {{ d.dealer }}</Link>
+                                <p class="text-muted">{{ d.orderNumber ? `Sales order ${d.orderNumber}` : d.status }}</p>
+                            </div>
+                            <span class="font-medium">{{ money(d.total) }}</span>
+                        </li>
+                    </ul>
+                </template>
             </section>
 
             <section class="rounded-xl border border-line bg-card">

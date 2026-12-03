@@ -6,6 +6,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
+use App\Http\Controllers\DealerOrderController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\EventController;
@@ -131,6 +132,26 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::post('/orders/{order}/customer', [OrderController::class, 'resendCustomer'])->whereNumber('order')->name('orders.customer');
         Route::post('/orders/{order}/hold', [OrderController::class, 'decideHold'])->whereNumber('order')->name('orders.hold');
         Route::post('/customer-requests/{customerRequest}/decide', [OrderController::class, 'decideCustomer'])->whereNumber('customerRequest')->name('orders.customer-decide');
+    });
+
+    // Dealer orders and end-user POs (section 12)
+    Route::get('/dealer-orders', [DealerOrderController::class, 'index'])->name('dealer-orders.index');
+    Route::get('/dealer-orders/{order}', [DealerOrderController::class, 'show'])->whereNumber('order')->name('dealer-orders.show');
+    Route::get('/dealer-orders/{order}/po-file', [DealerOrderController::class, 'poFile'])->whereNumber('order')->name('dealer-orders.po-file');
+    Route::get('/dealer-orders/items', [DealerOrderController::class, 'items'])->name('dealer-orders.items');
+    Route::get('/end-user-pos/{po}', [DealerOrderController::class, 'showPo'])->whereNumber('po')->name('dealer-orders.po');
+    Route::get('/end-user-pos/{po}/po-file', [DealerOrderController::class, 'poFileOfEndUser'])->whereNumber('po')->name('dealer-orders.po-file-end-user');
+    Route::middleware('sales.write')->group(function () {
+        Route::get('/dealer-orders/new', [DealerOrderController::class, 'create'])->name('dealer-orders.create');
+        Route::post('/dealer-orders', [DealerOrderController::class, 'store'])->name('dealer-orders.store');
+        Route::get('/dealer-orders/{order}/edit', [DealerOrderController::class, 'edit'])->whereNumber('order')->name('dealer-orders.edit');
+        Route::post('/dealer-orders/{order}', [DealerOrderController::class, 'update'])->whereNumber('order')->name('dealer-orders.update');
+        Route::post('/dealer-orders/{order}/decide', [DealerOrderController::class, 'decide'])->whereNumber('order')->name('dealer-orders.decide');
+        Route::post('/dealer-orders/{order}/hold', [DealerOrderController::class, 'hold'])->whereNumber('order')->name('dealer-orders.hold');
+        Route::get('/end-user-pos/new', [DealerOrderController::class, 'createPo'])->name('dealer-orders.po-create');
+        Route::post('/end-user-pos', [DealerOrderController::class, 'storePo'])->name('dealer-orders.po-store');
+        Route::post('/end-user-pos/{po}/lines/{line}/link', [DealerOrderController::class, 'link'])->whereNumber(['po', 'line'])->name('dealer-orders.link');
+        Route::delete('/dealer-order-links/{link}', [DealerOrderController::class, 'unlink'])->whereNumber('link')->name('dealer-orders.unlink');
     });
 
     // Targets and achievement (section 15)
