@@ -18,6 +18,7 @@ use App\Http\Controllers\NotYetPostedController;
 use App\Http\Controllers\OpportunityController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\SerialController;
 use App\Http\Controllers\TargetController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -152,6 +153,16 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::post('/end-user-pos', [DealerOrderController::class, 'storePo'])->name('dealer-orders.po-store');
         Route::post('/end-user-pos/{po}/lines/{line}/link', [DealerOrderController::class, 'link'])->whereNumber(['po', 'line'])->name('dealer-orders.link');
         Route::delete('/dealer-order-links/{link}', [DealerOrderController::class, 'unlink'])->whereNumber('link')->name('dealer-orders.unlink');
+    });
+
+    // Serial traceability and installations (section 12)
+    Route::get('/serials', [SerialController::class, 'index'])->name('serials.index');
+    Route::get('/installations/{installation}/report', [SerialController::class, 'report'])->whereNumber('installation')->name('serials.report');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/dealer-orders/{order}/serials/{card}/allocate', [SerialController::class, 'allocate'])->whereNumber(['order', 'card'])->name('serials.allocate');
+        Route::delete('/serial-allocations/{allocation}', [SerialController::class, 'unallocate'])->whereNumber('allocation')->name('serials.unallocate');
+        Route::post('/dealer-orders/{order}/serials/{card}/install', [SerialController::class, 'installDealer'])->whereNumber(['order', 'card'])->name('serials.install-dealer');
+        Route::post('/orders/{order}/serials/{card}/install', [SerialController::class, 'installDirect'])->whereNumber(['order', 'card'])->name('serials.install-direct');
     });
 
     // Targets and achievement (section 15)

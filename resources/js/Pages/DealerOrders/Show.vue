@@ -2,6 +2,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Field from '../../Components/Field.vue';
+import SerialsPanel from '../../Components/SerialsPanel.vue';
 import { money } from '../../money.js';
 
 const props = defineProps({
@@ -10,6 +11,7 @@ const props = defineProps({
     canRelease: { type: Boolean, required: true },
     canEdit: { type: Boolean, required: true },
     missingRates: { type: Array, default: () => [] },
+    serials: { type: Object, required: true },
 });
 const page = usePage();
 const status = computed(() => page.props.flash?.status);
@@ -71,6 +73,8 @@ const chip = { ORDERED: 'bg-brand text-brand-ink', QUEUED: 'bg-chip', PENDING: '
                     </li>
                 </ul>
             </section>
+
+            <SerialsPanel :panel="serials" dealer />
 
             <section v-if="order.overdue.length" class="rounded-xl border border-line bg-card">
                 <h2 class="border-b border-line px-4 py-3 font-semibold">Dealer invoices overdue more than {{ order.overdueDays }} days</h2>

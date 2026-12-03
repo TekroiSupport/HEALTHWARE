@@ -28,7 +28,8 @@
     { "table": "OWTR", "name": "DemoNo", "type": "db_Alpha", "size": 50, "description": "DemoNo - already in HWPL's SAP; the CRM writes its demo number here" },
 
     { "table": "OINS", "name": "CRMUUID", "type": "db_Alpha", "size": 36, "description": "CRM record id" },
-    { "table": "OINS", "name": "INSTREPORT", "type": "db_Alpha", "size": 254, "description": "Installation report reference" }
+    { "table": "OINS", "name": "INSTREPORT", "type": "db_Alpha", "size": 254, "description": "Installation report reference" },
+    { "table": "OINS", "name": "INSTAL", "type": "db_Alpha", "size": 2, "validValues": ["Y", "N"], "description": "INSTALL - already in HWPL's SAP; the CRM sets Y when the installation is recorded" }
   ],
   "userTables": [
     {
