@@ -67,5 +67,9 @@ return [
     'credit_hold_overdue_days' => (int) env('CRM_CREDIT_HOLD_OVERDUE_DAYS', 90),
 
     // Travel (section 14, decision D12): the amount per km of check-in distance. Unset: R23 shows km only.
+    // Library (section 23.6): the largest file accepted, and how long a link shared with a doctor works.
+    'library_max_mb' => (int) env('CRM_LIBRARY_MAX_MB', 50),
+    'library_share_days' => (int) env('CRM_LIBRARY_SHARE_DAYS', 14),
+
     'travel_rate_per_km' => is_numeric(env('CRM_TRAVEL_RATE_PER_KM')) ? (float) env('CRM_TRAVEL_RATE_PER_KM') : null,
 ];

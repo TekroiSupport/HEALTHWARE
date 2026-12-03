@@ -22,6 +22,8 @@ class KeepDealersInPortal
         'dealer-orders.po', 'dealer-orders.po-file-end-user', 'dealer-orders.po-create', 'dealer-orders.po-store',
         'dealer-orders.link', 'dealer-orders.unlink',
         'serials.index', 'serials.allocate', 'serials.unallocate', 'serials.report',
+        // the Library shows a dealer only what LibraryAccess allows them
+        'library.index', 'library.show', 'library.file', 'library.pin', 'library.unpin',
     ];
 
     public function handle(Request $request, Closure $next): Response

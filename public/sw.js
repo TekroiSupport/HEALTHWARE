@@ -4,12 +4,14 @@
  * - The app's built files are kept on the phone, so screens open without signal.
  * - Pages always come from the network. Only Today, Sync and Approvals are kept, as the user
  *   last saw them online; without signal any other screen falls back to Today, or to a "No signal" page.
+ * - Pinned Library files are kept too, each until a newer version comes out.
  * - Nothing that changes data passes through here: changes made offline are queued by the
  *   app itself and sent when the phone is back online.
  * Signing out clears all of it (Clear-Site-Data).
  */
 const SHELL = 'hw-shell-v1';
 const PAGES = 'hw-pages-v1';
+const LIBRARY = 'hw-library-v1';
 const OFFLINE = '/offline.html';
 
 async function buildFiles() {
@@ -36,9 +38,9 @@ async function refreshShell() {
     }
 }
 
-const KEPT = ['/today', '/today/sync', '/approvals'];
+const KEPT = ['/today', '/today/sync', '/approvals', '/library'];
 
-/** Keep Today, Sync and Approvals as the user sees them now: only real pages for a signed-in user, never a redirect. */
+/** Keep Today, Sync, Approvals and the Library as the user sees them now: only real pages for a signed-in user, never a redirect. */
 async function keepToday() {
     const c = await caches.open(PAGES);
     for (const path of KEPT) {
@@ -46,6 +48,29 @@ async function keepToday() {
         if (r.ok && !r.redirected && new URL(r.url).pathname === path) {
             await c.put(path, r);
         }
+    }
+}
+
+/**
+ * Keep the user's pinned Library files: [{url, version}]. A file is fetched again only when its
+ * version changed; unpinned ones are dropped. The phone's copy is fetched with ?offline=1, which
+ * the server does not count as a download.
+ */
+async function keepLibrary(pins) {
+    const c = await caches.open(LIBRARY);
+    const wanted = new Map(pins.map((p) => [p.url, String(p.version)]));
+    for (const req of await c.keys()) {
+        const path = new URL(req.url).pathname;
+        const hit = await c.match(req);
+        if (!wanted.has(path) || hit?.headers.get('X-Library-Version') !== wanted.get(path)) await c.delete(req);
+    }
+    for (const [url, version] of wanted) {
+        if (await c.match(url)) continue;
+        const r = await fetch(url + '?offline=1', { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok || r.redirected) continue;
+        const headers = new Headers(r.headers);
+        headers.set('X-Library-Version', version);
+        await c.put(url, new Response(await r.blob(), { status: 200, headers }));
     }
 }
 
@@ -63,7 +88,7 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches
             .keys()
-            .then((keys) => Promise.all(keys.filter((k) => ![SHELL, PAGES].includes(k)).map((k) => caches.delete(k))))
+            .then((keys) => Promise.all(keys.filter((k) => ![SHELL, PAGES, LIBRARY].includes(k)).map((k) => caches.delete(k))))
             .then(() => self.clients.claim()),
     );
 });
@@ -71,6 +96,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
     if (event.data === 'keep-today') {
         event.waitUntil(Promise.all([keepToday(), refreshShell()]).catch(() => {}));
+    }
+    if (event.data?.type === 'keep-library') {
+        event.waitUntil(keepLibrary(event.data.pins ?? []).catch(() => {}));
     }
 });
 
@@ -93,6 +121,12 @@ self.addEventListener('fetch', (event) => {
                     }),
             ),
         );
+        return;
+    }
+
+    // a Library file: from the network, else the phone's copy if it is pinned
+    if (/^\/library\/\d+\/file$/.test(url.pathname) && !url.searchParams.has('offline')) {
+        event.respondWith(fetch(req).catch(async () => (await (await caches.open(LIBRARY)).match(url.pathname)) ?? Response.error()));
         return;
     }
 
