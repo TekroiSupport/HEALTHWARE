@@ -5,16 +5,20 @@ namespace Tests\Unit\Sap;
 use App\Domain\Quotations\QuoteCategory;
 use App\Models\Account;
 use App\Models\Cluster;
+use App\Models\CustomerRequest;
 use App\Models\Demo;
 use App\Models\DemoLine;
 use App\Models\DemoUnit;
 use App\Models\Opportunity;
+use App\Models\OrderRequest;
 use App\Models\QuoteLine;
 use App\Models\QuoteVersion;
 use App\Models\Region;
+use App\Sap\Payloads\CustomerConversionPayload;
 use App\Sap\Payloads\DemoDispatchPayload;
 use App\Sap\Payloads\DemoReturnPayload;
 use App\Sap\Payloads\LeadBusinessPartnerPayload;
+use App\Sap\Payloads\SalesOrderPayload;
 use App\Sap\Payloads\SalesQuotationPayload;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -168,5 +172,39 @@ class PayloadSnapshotTest extends TestCase
     public function test_demo_return(): void
     {
         $this->assertSnapshot('demo_return', DemoReturnPayload::from($this->demo(), 'C00963', 'DEMO-CUS'));
+    }
+
+    private function customerRequest(?string $gstin): CustomerRequest
+    {
+        return (new CustomerRequest)->forceFill([
+            'gstin' => $gstin, 'pan' => 'AABCS1234F', 'pay_terms_code' => 1, 'pay_terms_name' => '100% Adv.',
+            'bill_street' => 'Road No. 1, Banjara Hills', 'bill_city' => 'Hyderabad', 'bill_pin' => '500034', 'bill_state' => 'TS',
+            'ship_street' => 'Plot 7, Gachibowli', 'ship_city' => 'Hyderabad', 'ship_pin' => '500032', 'ship_state' => 'TS',
+        ]);
+    }
+
+    public function test_customer_conversion(): void
+    {
+        $this->assertSnapshot('customer_conversion', CustomerConversionPayload::from($this->customerRequest('36AABCS1234F1Z5'), ['bill' => 'Sunrise Hospital', 'ship' => 'Sunrise Hospital']));
+    }
+
+    public function test_customer_conversion_unregistered_and_without_sap_addresses(): void
+    {
+        $payload = CustomerConversionPayload::from($this->customerRequest(null), ['bill' => null, 'ship' => null]);
+
+        $this->assertSame(['UN_REGSTD_PARTY', 'UN_REGSTD_PARTY'], array_column($payload['BPAddresses'], 'GSTIN'));
+        $this->assertSame(['Bill to', 'Ship to'], array_column($payload['BPAddresses'], 'AddressName'));
+    }
+
+    public function test_sales_order_copied_from_the_proforma_invoice(): void
+    {
+        $pi = $this->version();
+        $pi->forceFill(['category' => QuoteCategory::ProformaInvoice, 'version' => 3]);
+        $r = (new OrderRequest)->forceFill([
+            'opportunity_id' => 42, 'po_number' => 'SMH/PUR/2026/118', 'po_date' => '2026-11-28', 'deliver_by' => '2026-12-20', 'po_value' => 191200,
+        ]);
+        $r->setRelation('proforma', $pi);
+
+        $this->assertSnapshot('sales_order', SalesOrderPayload::from($r, 'L13581', 9123, 77, 173, '2026-12-03'));
     }
 }

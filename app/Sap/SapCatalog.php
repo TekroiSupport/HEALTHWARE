@@ -185,6 +185,31 @@ class SapCatalog
         ], DB::connection('sap')->select($sql, [$limit, $after, ...($since === null ? [] : [$since])]));
     }
 
+    /**
+     * SAP's payment terms, for the customer creation request (section 8.2).
+     *
+     * @return list<array{code: int, name: string}>
+     */
+    public function paymentTerms(): array
+    {
+        $rows = DB::connection('sap')->select('SELECT TOP 1000 GroupNum, PymntGroup FROM OCTG WITH (NOLOCK) WHERE GroupNum >= 0 ORDER BY GroupNum');
+
+        return array_map(fn ($r) => ['code' => (int) $r->GroupNum, 'name' => trim((string) $r->PymntGroup)], $rows);
+    }
+
+    /**
+     * A business partner's type and default address names, read live: whether it is a
+     * customer yet, and which addresses a conversion writes over (section 8.2).
+     *
+     * @return array{type: string, bill: string|null, ship: string|null}|null null when SAP has no such partner
+     */
+    public function partnerHeader(string $cardCode): ?array
+    {
+        $r = DB::connection('sap')->selectOne('SELECT TOP 1 CardType, BillToDef, ShipToDef FROM OCRD WITH (NOLOCK) WHERE CardCode = ?', [$cardCode]);
+
+        return $r === null ? null : ['type' => (string) $r->CardType, 'bill' => self::blank($r->BillToDef), 'ship' => self::blank($r->ShipToDef)];
+    }
+
     private static function blank(mixed $v): ?string
     {
         $v = $v === null ? '' : trim((string) $v);

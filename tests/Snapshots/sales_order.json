@@ -1,0 +1,28 @@
+{
+    "CardCode": "L13581",
+    "DocDate": "2026-12-03",
+    "DocDueDate": "2026-12-20",
+    "TaxDate": "2026-11-28",
+    "NumAtCard": "SMH/PUR/2026/118",
+    "SalesPersonCode": 173,
+    "Comments": "Customer PO SMH/PUR/2026/118 · copied from Proforma Invoice QT-1042 v3",
+    "U_CRMOPP": "42",
+    "DocumentLines": [
+        {
+            "BaseType": 23,
+            "BaseEntry": 9123,
+            "BaseLine": 0
+        },
+        {
+            "BaseType": 23,
+            "BaseEntry": 9123,
+            "BaseLine": 1,
+            "U_APPROVALID": "77"
+        },
+        {
+            "BaseType": 23,
+            "BaseEntry": 9123,
+            "BaseLine": 2
+        }
+    ]
+}

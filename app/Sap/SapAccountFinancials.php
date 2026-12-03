@@ -19,14 +19,7 @@ class SapAccountFinancials
     {
         $sap = DB::connection('sap');
 
-        $openInvoices = array_map(fn ($r) => [
-            'docNum' => (int) $r->DocNum, 'date' => trim($r->d), 'due' => trim($r->due), 'ref' => $r->NumAtCard,
-            'total' => (float) $r->DocTotal, 'balance' => round((float) $r->DocTotal - (float) $r->PaidToDate, 2),
-        ], $sap->select(
-            "SELECT TOP 200 DocNum, CONVERT(char(10), DocDate, 23) AS d, CONVERT(char(10), DocDueDate, 23) AS due, NumAtCard, DocTotal, PaidToDate
-             FROM OINV WITH (NOLOCK) WHERE CardCode = ? AND DocStatus = 'O' AND CANCELED = 'N' ORDER BY DocDueDate",
-            [$cardCode],
-        ));
+        $openInvoices = $this->openInvoices($cardCode);
 
         $credits = (float) ($sap->selectOne(
             "SELECT TOP 1 SUM(DocTotal - PaidToDate) AS open_credit FROM ORIN WITH (NOLOCK) WHERE CardCode = ? AND DocStatus = 'O' AND CANCELED = 'N'",
@@ -69,5 +62,22 @@ class SapAccountFinancials
         ));
 
         return compact('openInvoices', 'credits', 'openOrders', 'invoices', 'years', 'topItems');
+    }
+
+    /**
+     * Open invoices with their balance, earliest due first: Account 360 and the credit check (section 13, step 3).
+     *
+     * @return list<array{docNum: int, date: string, due: string, ref: string|null, total: float, balance: float}>
+     */
+    public function openInvoices(string $cardCode): array
+    {
+        return array_map(fn ($r) => [
+            'docNum' => (int) $r->DocNum, 'date' => trim($r->d), 'due' => trim($r->due), 'ref' => $r->NumAtCard,
+            'total' => (float) $r->DocTotal, 'balance' => round((float) $r->DocTotal - (float) $r->PaidToDate, 2),
+        ], DB::connection('sap')->select(
+            "SELECT TOP 200 DocNum, CONVERT(char(10), DocDate, 23) AS d, CONVERT(char(10), DocDueDate, 23) AS due, NumAtCard, DocTotal, PaidToDate
+             FROM OINV WITH (NOLOCK) WHERE CardCode = ? AND DocStatus = 'O' AND CANCELED = 'N' ORDER BY DocDueDate",
+            [$cardCode],
+        ));
     }
 }

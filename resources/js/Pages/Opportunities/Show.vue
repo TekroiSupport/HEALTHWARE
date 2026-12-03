@@ -17,6 +17,7 @@ const props = defineProps({
     demos: { type: Array, default: () => [] },
     canRequestDemo: { type: Boolean, default: false },
     forecast: { type: Object, default: null },
+    order: { type: Object, default: () => ({ current: null, canRecord: false, dealer: false }) },
 });
 
 const page = usePage();
@@ -185,6 +186,22 @@ function submit() {
                         <ForecastStatusPicker :line="l" :statuses="forecast.statuses" />
                     </li>
                 </ul>
+            </section>
+
+            <section class="rounded-xl border border-line bg-card">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+                    <h2 class="font-semibold">Customer PO and order</h2>
+                    <Link v-if="order.canRecord" :href="`/opportunities/${o.id}/order/new`" class="text-sm font-medium text-brand underline">+ Record customer PO</Link>
+                </div>
+                <div v-if="order.current" class="flex flex-wrap items-start justify-between gap-2 p-4 text-sm">
+                    <div>
+                        <Link :href="`/orders/${order.current.id}`" class="font-medium hover:text-brand">PO {{ order.current.poNumber }}</Link>
+                        <p class="text-muted">{{ order.current.orderNumber ? `Sales order ${order.current.orderNumber}` : order.current.statusLabel }}</p>
+                    </div>
+                    <p class="font-medium">{{ money(order.current.poValue) }}</p>
+                </div>
+                <p v-else-if="order.dealer" class="p-4 text-muted">Dealer orders are recorded with the dealer order.</p>
+                <p v-else class="p-4 text-muted">No customer PO yet. It is recorded against an issued Proforma Invoice.</p>
             </section>
 
             <section class="rounded-xl border border-line bg-card">

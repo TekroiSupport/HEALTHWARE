@@ -16,11 +16,11 @@ class NavigationTest extends TestCase
         return array_column(Navigation::for($role), 'label');
     }
 
-    public function test_sales_exec_menu_matches_the_prototype(): void
+    public function test_sales_exec_menu_matches_the_prototype_plus_orders(): void
     {
         $this->assertSame([
             'Home', 'Leads', 'Universe', 'Accounts', 'Doctors', 'Opportunities', 'Quotations',
-            'Approvals', 'Demos', 'Toumai programme', 'Tenders', 'Events', 'Visit plans', 'Forecast',
+            'Orders', 'Approvals', 'Demos', 'Toumai programme', 'Tenders', 'Events', 'Visit plans', 'Forecast',
             'Targets', 'Serial traceability', 'Library', 'Reports',
         ], $this->labels(Role::Exec));
     }
@@ -31,7 +31,7 @@ class NavigationTest extends TestCase
             $labels = $this->labels($role);
             $at = array_search('Targets', $labels, true);
             $this->assertSame('Dealer orders', $labels[$at + 1], $role->value);
-            $this->assertCount(19, $labels, $role->value);
+            $this->assertCount(20, $labels, $role->value);
         }
     }
 

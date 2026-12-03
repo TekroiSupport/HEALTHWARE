@@ -273,6 +273,7 @@ Robotic fields: product/system, account, HCP, country, city, hotspot (Y/N), city
 2. On the first quotation, the CRM creates a **lead-type BP** (OCRD `CardType = L`) with Region and Cluster, so the quotation can post.
 3. Before the first order, the Exec raises a **customer creation request**: GSTIN, PAN, billing and shipping addresses, payment terms, documents. GSTIN and PAN are validated by format and checksum.
 4. **Finance approves or rejects** with remarks. On approval the queue converts the BP to `CardType = C`.
+   As built: the PAN must be the one inside the GSTIN and the GSTIN must be from the billing state; a GST certificate is needed with a GSTIN, a PAN card always. Payment terms are SAP's own list. On approval the queue updates the partner in place (HWPL keeps the L-code, as on its converted leads today): type customer, payment terms, the GSTIN and addresses written over the partner's default bill-to and ship-to, and the PAN in the partner's tax ID row. The account takes the GSTIN, PAN and state.
 5. Legal fields change only through Finance. Region/Cluster change needs RM approval.
 
 ## 9. Quotation, discount and MSP
@@ -386,6 +387,15 @@ Reports: demos scheduled and done by team member and model; demo-to-order conver
 6. Delivery with serials, installation, invoice and receipts happen in SAP. The CRM reads them back.
 7. Dashboards update orders booked, billed, revenue, GM, AR and target achievement.
 
+As built (direct sales; dealer orders follow with section 12):
+
+- **Record customer PO** on the opportunity: the issued Proforma Invoice, PO number and date, PO value before GST, delivery date and the PO file. The PI's quotation must have reached SAP. The value must be within `CRM_PO_PI_TOLERANCE_PERCENT` of the PI's net. The PI becomes Accepted. One live PO per opportunity; a rejected one can be replaced.
+- **Customer or not** is read live from SAP (the partner's type). A lead needs the customer creation request (8.2) in the same form; the order waits as "Waiting for customer creation".
+- **Credit check** [D25]: HWPL keeps no credit limits in SAP (none of its customers has one), so the check is on overdue receivables: an open invoice more than `CRM_CREDIT_HOLD_OVERDUE_DAYS` (90) past due puts the order "On credit hold", with the invoices shown. Finance releases or rejects it, with remarks either way. If SAP cannot be read, nothing is recorded and the Exec is asked to try again.
+- **Sales order**: queued copied from the PI's SAP quotation, line by line (base document, base line), so SAP copies item, quantity, price, discount, tax code and warehouse. The customer's PO number and date go in the customer reference and document date; lines approved below MSP carry the approval id; the header has the owner's sales employee. When the customer conversion has not posted yet, the order waits for it in the queue.
+- **Stage F** needs the customer PO and the sales order number back from SAP.
+- The **Orders** screen lists POs in the user's scope; Finance sees what waits for them: new customers and credit holds. The Robotic 10% advance comes with Phase 6.
+
 ## 14. Activities, reminders and follow-ups
 
 - Calendar and list views for appointments, calls, meetings, follow-ups, demos, site visits and other activities. Each activity links to at least one of lead, opportunity, account, contact or doctor.
@@ -480,6 +490,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | D22 | Codes of new lead business partners (HWPL types L-codes by hand; no series exists) | the SAP consultant creates an "L" numbering series after L13580; the CRM sends it (`CRM_SAP_LEAD_SERIES`). Nothing for a new customer posts until it exists | HWPL IT / SAP consultant |
 | D23 | Where MSP lives (no item field; the per-principal MSP price lists are empty) | HWPL fills the existing MSP price lists; the CRM reads MSP from them | Sales Support |
 | D24 | GST rate of a quotation line (not on SAP items; 91 items appear at two rates) | a rate per item in the CRM, seeded from the rate SAP used most (`crm:seed-gst-rates`), corrected by Sales Support; IGST or CGST + SGST by the customer's state (Telangana = CGST + SGST) | Sales Support / Finance |
+| D25 | Credit check before an order (SAP has no credit limits for any customer) | an open invoice more than 90 days past due puts the order on Finance hold (`CRM_CREDIT_HOLD_OVERDUE_DAYS`); Finance releases or rejects with remarks | Finance |
 
 ## 19. SAP-side prerequisites
 

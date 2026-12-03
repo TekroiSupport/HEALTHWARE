@@ -35,7 +35,7 @@ class AppFrameTest extends TestCase
                 ->component('Home')
                 ->where('auth.user.roleLabel', 'Sales Exec')
                 ->where('menuKey', 'home')
-                ->has('nav', 18)
+                ->has('nav', 19)
                 ->where('nav.0.label', 'Home')
                 ->where('nav.0.href', '/')
                 ->where('nav.1.label', 'Leads')

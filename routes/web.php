@@ -15,6 +15,7 @@ use App\Http\Controllers\LeadController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotYetPostedController;
 use App\Http\Controllers\OpportunityController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\TargetController;
 use Illuminate\Http\Request;
@@ -119,6 +120,19 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)
+    // Customer PO to sales order (sections 8.2, 13)
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('orders.show');
+    Route::get('/orders/{order}/po-file', [OrderController::class, 'poFile'])->whereNumber('order')->name('orders.po-file');
+    Route::get('/customer-requests/{customerRequest}/{kind}-file', [OrderController::class, 'customerFile'])->whereNumber('customerRequest')->whereIn('kind', ['gst', 'pan'])->name('orders.customer-file');
+    Route::middleware('sales.write')->group(function () {
+        Route::get('/opportunities/{opportunity}/order/new', [OrderController::class, 'create'])->whereNumber('opportunity')->name('orders.create');
+        Route::post('/opportunities/{opportunity}/orders', [OrderController::class, 'store'])->whereNumber('opportunity')->name('orders.store');
+        Route::post('/orders/{order}/customer', [OrderController::class, 'resendCustomer'])->whereNumber('order')->name('orders.customer');
+        Route::post('/orders/{order}/hold', [OrderController::class, 'decideHold'])->whereNumber('order')->name('orders.hold');
+        Route::post('/customer-requests/{customerRequest}/decide', [OrderController::class, 'decideCustomer'])->whereNumber('customerRequest')->name('orders.customer-decide');
+    });
+
     // Targets and achievement (section 15)
     Route::get('/targets', [TargetController::class, 'index'])->name('targets.index');
     Route::middleware('sales.write')->group(function () {
