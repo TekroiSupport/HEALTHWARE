@@ -72,6 +72,17 @@ return [
     'tender_nsm_above' => (float) env('CRM_TENDER_NSM_ABOVE', 10000000),
     'tender_reminder_days' => array_map('intval', explode(',', (string) env('CRM_TENDER_REMINDER_DAYS', '3,1,0'))),
 
+    // Clinical Apps desk (section 23.7): a refresher is due this many months after a training;
+    // post-installation visits are owed this many days after an installation.
+    'training_refresher_months' => (int) env('CRM_TRAINING_REFRESHER_MONTHS', 12),
+    // SAP item groups that are not capital equipment (their equipment cards are spares, accessories,
+    // consumables or AMCs), by part of the group name; checked in HWPL's SAP, January 2027.
+    'clinical_not_equipment_groups' => array_values(array_filter(array_map('trim', explode(',', (string) env('CRM_CLINICAL_NOT_EQUIPMENT_GROUPS',
+        'Accessor,Accesso,Acces,Spare,Consu,AMC,Remuneration,Computers,Others,Item'))))),
+    // How far back the desk looks at deliveries for post-installation visits and utilisation.
+    'clinical_installed_months' => (int) env('CRM_CLINICAL_INSTALLED_MONTHS', 24),
+    'post_install_visit_days' => array_map('intval', explode(',', (string) env('CRM_POST_INSTALL_VISIT_DAYS', '30,90,180'))),
+
     // Library (section 23.6): the largest file accepted, and how long a link shared with a doctor works.
     'library_max_mb' => (int) env('CRM_LIBRARY_MAX_MB', 50),
     'library_share_days' => (int) env('CRM_LIBRARY_SHARE_DAYS', 14),

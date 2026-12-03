@@ -9,6 +9,7 @@ use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\DealerLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
+use App\Http\Controllers\ClinicalDeskController;
 use App\Http\Controllers\DealerOrderController;
 use App\Http\Controllers\DealerPortalController;
 use App\Http\Controllers\DealerRequestController;
@@ -92,6 +93,16 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::put('/catalog/{item}', [AdminMastersController::class, 'updateItem'])->where('item', '[A-Za-z0-9\-_.\/]{1,50}')->name('admin.catalog.update');
         Route::get('/settings', [AdminMastersController::class, 'settings'])->name('admin.settings');
         Route::put('/settings/{key}', [AdminMastersController::class, 'saveSetting'])->where('key', '[a-z_]{1,60}')->name('admin.settings.save');
+    });
+
+    // My clinical desk and Clinical visit plans (section 23.7)
+    Route::get('/clinical', [ClinicalDeskController::class, 'index'])->name('clinical-desk.index');
+    Route::get('/clinical/visit-plans', [VisitPlanController::class, 'index'])->name('clinical-visit-plans.index');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/clinical/skills', [ClinicalDeskController::class, 'skill'])->name('clinical-desk.skill');
+        Route::post('/clinical/trainings', [ClinicalDeskController::class, 'storeTraining'])->name('clinical-desk.training');
+        Route::put('/clinical/trainings/{training}', [ClinicalDeskController::class, 'updateTraining'])->whereNumber('training')->name('clinical-desk.training.update');
+        Route::post('/clinical/equipment/{card}/usage', [ClinicalDeskController::class, 'usage'])->whereNumber('card')->name('clinical-desk.usage');
     });
 
     // Tenders (section 23.4)

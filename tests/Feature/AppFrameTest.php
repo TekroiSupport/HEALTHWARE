@@ -47,10 +47,13 @@ class AppFrameTest extends TestCase
                 // every entry of the Sales Exec's menu is built now
                 ->where('nav', fn ($nav) => collect($nav)->every(fn ($i) => $i['href'] !== null)));
 
-        // a module not built yet has no link: the layout shows "Coming soon"
-        $this->signedIn(Role::ClinicalApps)->get('/')->assertInertia(fn (Assert $page) => $page
-            ->where('nav.0.label', 'My clinical desk')
-            ->where('nav.0.href', null));
+        // every entry of every role's menu is built now, but Admin's "Dealer order approvals": under
+        // decision D26 the RM and the NSM approve dealer orders, so it stays "Coming soon" until HWPL says
+        // what Admin should do there
+        foreach (Role::cases() as $role) {
+            $this->signedIn($role)->get('/library')->assertInertia(fn (Assert $page) => $page
+                ->where('nav', fn ($nav) => collect($nav)->every(fn ($i) => $i['href'] !== null || $i['key'] === 'dealer-order-approvals')));
+        }
     }
 
     public function test_coming_soon_shows_the_menu_label(): void

@@ -58,7 +58,8 @@ class VisitPlanController extends Controller
             'mayPlan' => $mayPlan,
             'mine' => $mine,
             'team' => $this->team($user, $weekStart),
-            'options' => $this->options(),
+            'options' => $this->options($user),
+            'base' => $request->route()?->getName() === 'clinical-visit-plans.index' ? '/clinical/visit-plans' : '/visit-plans',
         ]);
     }
 
@@ -110,11 +111,11 @@ class VisitPlanController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'time' => ['nullable', 'date_format:H:i'],
             'account_id' => ['required', 'integer'],
-            'purpose' => ['required', Lookup::rule(LookupList::VisitPurpose)],
+            'purpose' => ['required', Lookup::rule(Visits::purposes($user))],
         ], ['account_id.required' => 'Choose the hospital or clinic.', 'purpose.required' => 'Choose the purpose.']);
         abort_unless(Account::query()->visibleTo($user)->whereKey($data['account_id'])->exists(), 404);
 
-        $labels = array_column(Lookup::options(LookupList::VisitPurpose), 'label', 'code');
+        $labels = array_column(Lookup::options(Visits::purposes($user)), 'label', 'code');
         $this->visits->addVisit($user, [...$data, 'purpose_label' => $labels[$data['purpose']] ?? $data['purpose']]);
 
         return back()->with('status', 'Visit added to the plan.');
@@ -288,7 +289,7 @@ class VisitPlanController extends Controller
             return null;
         }
         $scope = $user->dataScope();
-        $people = User::where('company', $user->company)->whereIn('role', [Role::Exec, Role::Rm])->where('id', '!=', $user->id)
+        $people = User::where('company', $user->company)->whereIn('role', [Role::Exec, Role::Rm, Role::ClinicalApps])->where('id', '!=', $user->id)
             ->when(! $scope->isEverything(), fn ($q) => $q->whereIn('id', $scope->ownerIds))
             ->orderBy('name')->limit(300)->get(['id', 'name', 'role', 'manager_id']);
         $plans = VisitPlan::whereIn('owner_id', $people->pluck('id'))->whereDate('week_start', $weekStart)->withCount('visits')->get()->keyBy('owner_id');
@@ -329,10 +330,10 @@ class VisitPlanController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function options(): array
+    private function options(User $user): array
     {
         return [
-            'purposes' => Lookup::options(LookupList::VisitPurpose),
+            'purposes' => Lookup::options(Visits::purposes($user)),
             'reasons' => Lookup::options(LookupList::UnplannedVisitReason),
             'maxAccuracy' => VisitRules::MAX_ACCURACY_M,
         ];
