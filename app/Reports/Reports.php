@@ -9,6 +9,9 @@ use App\Reports\Catalogue\BomTracker;
 use App\Reports\Catalogue\ColdCalls;
 use App\Reports\Catalogue\Demos;
 use App\Reports\Catalogue\EventsCalendar;
+use App\Reports\Catalogue\ForecastVsActual;
+use App\Reports\Catalogue\GrossMargin;
+use App\Reports\Catalogue\Installations;
 use App\Reports\Catalogue\LeadFunnel;
 use App\Reports\Catalogue\LeadsByEvent;
 use App\Reports\Catalogue\LeadsVsOpportunities;
@@ -16,6 +19,10 @@ use App\Reports\Catalogue\MspDeviation;
 use App\Reports\Catalogue\OpenProformas;
 use App\Reports\Catalogue\OpenQuotations;
 use App\Reports\Catalogue\ProspectStaging;
+use App\Reports\Catalogue\ReceivablesAgeing;
+use App\Reports\Catalogue\RenewalsDue;
+use App\Reports\Catalogue\Revenue;
+use App\Reports\Catalogue\SalesByModel;
 use App\Reports\Catalogue\WinLoss;
 
 /**
@@ -29,6 +36,7 @@ final class Reports
         OpenProformas::class, OpenQuotations::class, MspDeviation::class, ApprovalTurnaround::class, ProspectStaging::class,
         BomTracker::class, LeadFunnel::class, LeadsVsOpportunities::class, LeadsByEvent::class, ColdCalls::class,
         WinLoss::class, Demos::class, EventsCalendar::class, Activities::class,
+        SalesByModel::class, Revenue::class, GrossMargin::class, ForecastVsActual::class, ReceivablesAgeing::class, Installations::class, RenewalsDue::class,
     ];
 
     /** Reports with a screen of their own: code => [title, access, group, href]. */
@@ -41,15 +49,8 @@ final class Reports
 
     /** Not built yet: code => [title, access, group, why]. */
     private const LATER = [
-        'R03' => ['Sales by model', 'ITN', 'Sales', 'Comes with the SAP sales reports.'],
-        'R04' => ['Revenue with item detail', 'ITN', 'Sales', 'Comes with the SAP sales reports.'],
-        'R05' => ['GM by invoiced transactions', 'N', 'Sales', 'Comes with the SAP sales reports.'],
-        'R14' => ['Forecast vs actual', 'TN', 'Sales', 'Comes with the SAP sales reports.'],
         'R23' => ['Total travel expenditure', 'ITN', 'Activity', 'Needs the visit log of the field app [D12].'],
-        'R24' => ['AR due and ageing', 'ITN', 'Sales', 'Comes with the SAP sales reports.'],
         'R25' => ['Incentive accrued', 'IT', 'Sales', 'Waits for HWPL\'s incentive policy [D13].'],
-        'R26' => ['Installations by BP code', 'ITN', 'Service', 'Comes with the SAP sales reports.'],
-        'R27' => ['AMC and warranty renewals due', 'ITN', 'Service', 'Comes with the SAP sales reports.'],
     ];
 
     public static function find(string $code): ?Report

@@ -35,7 +35,10 @@ const numeric = (c) => ['money', 'number', 'percent'].includes(c.type);
 // rows link to their record where the report gives one
 const link = (row) =>
     row.opportunityId ? `/opportunities/${row.opportunityId}` : row.quoteId ? `/quotations/${row.quoteId}` : row.leadId ? `/leads/${row.leadId}`
-        : row.eventId ? `/events/${row.eventId}` : row.demoId ? `/demos/${row.demoId}` : null;
+        : row.eventId ? `/events/${row.eventId}` : row.demoId ? `/demos/${row.demoId}` : row.accountId ? `/accounts/${row.accountId}` : null;
+// the cell that names the record carries the link
+const linkKey = computed(() => ['quote', 'opportunity', 'document', 'contact', 'event', 'demo', 'customer'].find((k) => props.columns.some((c) => c.key === k)));
+const sapDown = computed(() => props.notes.find((n) => n.startsWith('SAP could not be read')) ?? null);
 const select = 'rounded-lg border border-line bg-card px-2 py-1.5 text-sm';
 </script>
 
@@ -74,17 +77,17 @@ const select = 'rounded-lg border border-line bg-card px-2 py-1.5 text-sm';
             </thead>
             <tbody class="divide-y divide-line">
                 <tr v-for="(row, i) in rows" :key="i">
-                    <td v-for="(c, j) in columns" :key="c.key" class="px-3 py-2" :class="numeric(c) ? 'text-right whitespace-nowrap' : ''">
-                        <Link v-if="j === 1 && link(row)" :href="link(row)" class="hover:text-brand">{{ show(row[c.key], c.type) }}</Link>
+                    <td v-for="c in columns" :key="c.key" class="px-3 py-2" :class="numeric(c) ? 'text-right whitespace-nowrap' : ''">
+                        <Link v-if="c.key === linkKey && link(row)" :href="link(row)" class="hover:text-brand">{{ show(row[c.key], c.type) }}</Link>
                         <template v-else>{{ show(row[c.key], c.type) }}</template>
                     </td>
                 </tr>
-                <tr v-if="!rows.length"><td :colspan="columns.length" class="px-3 py-4 text-muted">Nothing for this period and these filters.</td></tr>
+                <tr v-if="!rows.length"><td :colspan="columns.length" class="px-3 py-4" :class="sapDown ? 'text-bad' : 'text-muted'">{{ sapDown ?? 'Nothing for this period and these filters.' }}</td></tr>
             </tbody>
             <tfoot v-if="totals && rows.length" class="border-t-2 border-ink font-semibold">
                 <tr><td v-for="c in columns" :key="c.key" class="px-3 py-2" :class="numeric(c) ? 'text-right whitespace-nowrap' : ''">{{ c.key in totals ? show(totals[c.key], c.type) : '' }}</td></tr>
             </tfoot>
         </table>
     </div>
-    <p v-for="n in notes" :key="n" class="mt-2 text-sm text-muted">{{ n }}</p>
+    <p v-for="n in notes.filter((x) => x !== sapDown)" :key="n" class="mt-2 text-sm text-muted">{{ n }}</p>
 </template>
