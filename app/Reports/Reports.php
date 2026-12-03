@@ -23,12 +23,13 @@ use App\Reports\Catalogue\ReceivablesAgeing;
 use App\Reports\Catalogue\RenewalsDue;
 use App\Reports\Catalogue\Revenue;
 use App\Reports\Catalogue\SalesByModel;
+use App\Reports\Catalogue\TenderWinRate;
 use App\Reports\Catalogue\Travel;
 use App\Reports\Catalogue\WinLoss;
 
 /**
  * The report catalogue R01 to R27 (docs/SPEC.md section 16): the reports built here, those that
- * live on their own screen, and those still to come.
+ * live on their own screen, and those still to come; plus T01, the prototype's tender win rate.
  */
 final class Reports
 {
@@ -36,7 +37,7 @@ final class Reports
     private const BUILT = [
         OpenProformas::class, OpenQuotations::class, MspDeviation::class, ApprovalTurnaround::class, ProspectStaging::class,
         BomTracker::class, LeadFunnel::class, LeadsVsOpportunities::class, LeadsByEvent::class, ColdCalls::class,
-        WinLoss::class, Demos::class, EventsCalendar::class, Activities::class, Travel::class,
+        WinLoss::class, Demos::class, EventsCalendar::class, Activities::class, Travel::class, TenderWinRate::class,
         SalesByModel::class, Revenue::class, GrossMargin::class, ForecastVsActual::class, ReceivablesAgeing::class, Installations::class, RenewalsDue::class,
     ];
 

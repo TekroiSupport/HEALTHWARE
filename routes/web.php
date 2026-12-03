@@ -25,6 +25,7 @@ use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SerialController;
 use App\Http\Controllers\TargetController;
+use App\Http\Controllers\TenderController;
 use App\Http\Controllers\TodayController;
 use App\Http\Controllers\ToumaiController;
 use App\Http\Controllers\UniverseController;
@@ -71,6 +72,23 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/today/pack', [TodayController::class, 'pack'])->name('today.pack');
     Route::get('/today/sync', [TodayController::class, 'syncScreen'])->name('today.sync');
     Route::post('/today/sync', [TodayController::class, 'sync'])->middleware(['sales.write', 'throttle:120,1'])->name('today.push');
+
+    // Tenders (section 23.4)
+    Route::get('/tenders', [TenderController::class, 'index'])->name('tenders.index');
+    Route::get('/tenders/{tender}', [TenderController::class, 'show'])->whereNumber('tender')->name('tenders.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/tenders', [TenderController::class, 'store'])->name('tenders.store');
+        Route::put('/tenders/{tender}', [TenderController::class, 'update'])->whereNumber('tender')->name('tenders.update');
+        Route::post('/tenders/{tender}/recommend', [TenderController::class, 'recommend'])->whereNumber('tender')->name('tenders.recommend');
+        Route::post('/tenders/{tender}/decide', [TenderController::class, 'decide'])->whereNumber('tender')->name('tenders.decide');
+        Route::post('/tenders/{tender}/move', [TenderController::class, 'move'])->whereNumber('tender')->name('tenders.move');
+        Route::post('/tenders/{tender}/emd', [TenderController::class, 'emd'])->whereNumber('tender')->name('tenders.emd');
+        Route::post('/tenders/{tender}/clauses', [TenderController::class, 'clauses'])->whereNumber('tender')->name('tenders.clauses');
+        Route::match(['put', 'delete'], '/tenders/{tender}/clauses/{clause}', [TenderController::class, 'clause'])->whereNumber(['tender', 'clause'])->name('tenders.clause');
+        Route::post('/tenders/{tender}/log', [TenderController::class, 'logEntry'])->whereNumber('tender')->name('tenders.log');
+        Route::put('/tenders/{tender}/log/{entry}', [TenderController::class, 'logEntry'])->whereNumber(['tender', 'entry'])->name('tenders.log.update');
+        Route::post('/tenders/{tender}/opportunity', [TenderController::class, 'link'])->whereNumber('tender')->name('tenders.link');
+    });
 
     // Universe, the market master (section 23.2). Fit rules are Admin's, checked in the controller.
     Route::get('/universe', [UniverseController::class, 'index'])->name('universe.index');
@@ -256,10 +274,10 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
 
     // Reports (section 16)
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('/reports/{code}', [ReportController::class, 'show'])->where('code', 'R\d{2}')->name('reports.show');
-    Route::get('/reports/{code}/excel', [ReportController::class, 'export'])->where('code', 'R\d{2}')->name('reports.export');
-    Route::get('/reports/{code}/print', [ReportController::class, 'print'])->where('code', 'R\d{2}')->name('reports.print');
-    Route::post('/reports/{code}/subscribe', [ReportController::class, 'subscribe'])->where('code', 'R\d{2}')->name('reports.subscribe');
+    Route::get('/reports/{code}', [ReportController::class, 'show'])->where('code', '[RT]\d{2}')->name('reports.show');
+    Route::get('/reports/{code}/excel', [ReportController::class, 'export'])->where('code', '[RT]\d{2}')->name('reports.export');
+    Route::get('/reports/{code}/print', [ReportController::class, 'print'])->where('code', '[RT]\d{2}')->name('reports.print');
+    Route::post('/reports/{code}/subscribe', [ReportController::class, 'subscribe'])->where('code', '[RT]\d{2}')->name('reports.subscribe');
     Route::delete('/report-subscriptions/{subscription}', [ReportController::class, 'unsubscribe'])->whereNumber('subscription')->name('reports.unsubscribe');
     Route::get('/report-pushes/{push}', [ReportController::class, 'pushed'])->whereNumber('push')->name('reports.pushed');
 
