@@ -2,8 +2,8 @@
  * Healthware CRM service worker (docs/SPEC.md section 14, "Offline").
  *
  * - The app's built files are kept on the phone, so screens open without signal.
- * - Pages always come from the network. Only Today and Sync are kept, as the user last saw
- *   them online; without signal any other screen falls back to Today, or to a "No signal" page.
+ * - Pages always come from the network. Only Today, Sync and Approvals are kept, as the user
+ *   last saw them online; without signal any other screen falls back to Today, or to a "No signal" page.
  * - Nothing that changes data passes through here: changes made offline are queued by the
  *   app itself and sent when the phone is back online.
  * Signing out clears all of it (Clear-Site-Data).
@@ -36,9 +36,9 @@ async function refreshShell() {
     }
 }
 
-const KEPT = ['/today', '/today/sync'];
+const KEPT = ['/today', '/today/sync', '/approvals'];
 
-/** Keep Today and Sync as the user sees them now: only real pages for a signed-in user, never a redirect. */
+/** Keep Today, Sync and Approvals as the user sees them now: only real pages for a signed-in user, never a redirect. */
 async function keepToday() {
     const c = await caches.open(PAGES);
     for (const path of KEPT) {

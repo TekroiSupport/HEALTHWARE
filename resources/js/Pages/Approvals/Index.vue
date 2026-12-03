@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
+import { enqueue, field } from '../../field.js';
 import { money } from '../../money.js';
 
 const props = defineProps({
@@ -15,7 +16,26 @@ const errors = computed(() => page.props.errors ?? {});
 const remarks = reactive({});
 const busy = reactive({});
 
+const ACTIONS = { approve: 'Approve', forward: 'Forward to NSM', send_back: 'Send back', reject: 'Reject' };
+const localErrors = reactive({});
+
+/** A decision made on the phone without signal, waiting to be sent (section 14). */
+function queued(card) {
+    return field.queue.filter((q) => q.kind === 'quote_decision' && q.payload.version_id === card.id).pop() ?? null;
+}
+
 function decide(card, action) {
+    localErrors[card.id] = null;
+    // without signal the decision waits on the phone; it applies only if this version is unchanged at sync
+    if (!field.online) {
+        if (['reject', 'send_back', 'forward'].includes(action) && !(remarks[card.id] ?? '').trim()) {
+            localErrors[card.id] = 'Say why, so the Sales Exec knows what to change.';
+            return;
+        }
+        enqueue('quote_decision', { version_id: card.id, action, remarks: remarks[card.id] || null, seen_step: card.pendingRole }, `${ACTIONS[action]} · ${card.label} · ${card.account}`);
+        remarks[card.id] = '';
+        return;
+    }
     busy[card.id] = true;
     router.post(`/approvals/${card.id}`, { action, remarks: remarks[card.id] || null }, {
         preserveScroll: true,
@@ -115,10 +135,21 @@ function decide(card, action) {
             </div>
             <p v-if="c.remarks" class="px-4 pt-2 text-sm">Remarks: {{ c.remarks }}</p>
 
-            <div class="space-y-2 border-t border-line p-4">
+            <div v-if="queued(c)" class="border-t border-line p-4 text-sm" role="status">
+                <template v-if="queued(c).state === 'synced'">
+                    <p class="font-medium">{{ queued(c).message }}</p>
+                </template>
+                <template v-else>
+                    <p class="font-medium">{{ ACTIONS[queued(c).payload.action] }}: saved on the phone, waiting to sync</p>
+                    <p class="text-muted">It applies only if {{ c.label }} is unchanged when it reaches the server. {{ c.owner }} is told then.</p>
+                </template>
+                <a v-if="['conflict', 'failed'].includes(queued(c).state)" href="/today/sync" class="font-medium text-bad underline">Not applied: see Sync</a>
+            </div>
+            <div v-else class="space-y-2 border-t border-line p-4">
                 <label :for="`remarks-${c.id}`" class="text-sm font-medium">Remarks <span class="font-normal text-muted">(needed to send back, reject or forward)</span></label>
                 <textarea :id="`remarks-${c.id}`" v-model="remarks[c.id]" rows="2" maxlength="1000" class="w-full rounded-lg border border-line bg-card px-3 py-2" />
-                <p v-if="errors.remarks" class="text-sm text-bad">{{ errors.remarks }}</p>
+                <p v-if="errors.remarks || localErrors[c.id]" class="text-sm text-bad">{{ localErrors[c.id] ?? errors.remarks }}</p>
+                <p v-if="!field.online" class="text-sm text-warn">No signal: your decision is saved on the phone and sent when you are back online.</p>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink disabled:opacity-60" :disabled="busy[c.id]" @click="decide(c, 'approve')">Approve</button>
                     <button v-if="c.pendingRole === 'RM'" type="button" class="rounded-lg border border-line px-4 py-2 disabled:opacity-60" :disabled="busy[c.id]" @click="decide(c, 'forward')">Forward to NSM</button>

@@ -484,7 +484,13 @@ As built (Phase 8b, the field app):
   - a weak fix, or the wrong day;
   - an account or activity that is not the user's.
 - **Signing out clears the phone** (the server sends Clear-Site-Data, and the app clears its copy). Unsent changes are warned about first.
-- Still to come: offline new leads (duplicate check at sync), pinned library items (with the Library), mobile approvals (8c), scanning a site QR to check in, and Clinical Apps' own visit plans.
+
+As built (Phase 8c, mobile approvals):
+
+- **Today** has **Waiting for you** for approvers: how many quotations wait for them (opening Approvals), and their team's submitted week plans in full (days, clusters, visits). It is kept on the phone.
+- **Deciding without signal.** On Approvals (also kept on the phone) an approver can approve, forward, send back or reject. On Today an RM (or the NSM) can approve a week plan or return it with what to change. The same rules apply as online: remarks are needed to send back, reject or forward, and a reason to return a plan. The decision waits in Sync.
+- **Applies only if unchanged** (as in the prototype): a quotation decision applies only if the version still waits at the step the approver saw; a plan decision only if the plan is still waiting for approval. Otherwise Sync says what it is now, and nothing is applied. Only the step's approver can decide, as online. Applied decisions notify the Sales Exec as usual, at the time they reach the server.
+- Still to come: offline new leads (duplicate check at sync), pinned library items (with the Library), scanning a site QR to check in, and Clinical Apps' own visit plans. Dealer-order, demo and customer-creation approvals stay online-only.
 
 ## 15. Targets and incentives
 

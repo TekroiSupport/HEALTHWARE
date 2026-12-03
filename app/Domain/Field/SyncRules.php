@@ -18,7 +18,13 @@ final class SyncRules
 
     public const COMPLETE = 'complete';
 
-    public const KINDS = [self::CHECK_IN, self::UNPLANNED, self::COMPLETE];
+    /** An approver's decision on a quotation, made on the phone (prototype "Approval"). */
+    public const QUOTE_DECISION = 'quote_decision';
+
+    /** An RM's decision on a week plan, made on the phone (prototype "Plan review"). */
+    public const PLAN_DECISION = 'plan_decision';
+
+    public const KINDS = [self::CHECK_IN, self::UNPLANNED, self::COMPLETE, self::QUOTE_DECISION, self::PLAN_DECISION];
 
     public const APPLIED = 'applied';
 
@@ -80,6 +86,36 @@ final class SyncRules
         }
 
         return ['message' => 'This activity was '.self::closedAs($status).' while you were offline. Keep yours as a separate activity, or discard it.', 'canKeepMine' => true];
+    }
+
+    /**
+     * A decision made on the phone applies only if the quotation version is still at the step
+     * the approver saw (prototype: "applies only if the version is unchanged at sync").
+     *
+     * @param  string  $statusNow  the version's status now
+     * @param  string|null  $stepNow  the role it waits for now
+     * @param  string|null  $stepSeen  the role it waited for when the approver decided
+     * @param  string  $statusLabelNow  how the status reads now, e.g. "Approved", "Pending NSM"
+     * @return array{message: string, canKeepMine: bool}|null
+     */
+    public static function quoteDecisionConflict(string $statusNow, ?string $stepNow, ?string $stepSeen, string $statusLabelNow): ?array
+    {
+        if ($statusNow === 'PENDING' && $stepNow !== null && $stepNow === $stepSeen) {
+            return null;
+        }
+
+        return ['message' => "This quotation changed while you were offline: it is now {$statusLabelNow}. Your decision was not applied.", 'canKeepMine' => false];
+    }
+
+    /**
+     * A plan decision applies only if the plan is still waiting for approval.
+     *
+     * @return array{message: string, canKeepMine: bool}|null
+     */
+    public static function planDecisionConflict(string $statusNow, string $statusLabelNow): ?array
+    {
+        return $statusNow === 'SUBMITTED' ? null
+            : ['message' => 'This week plan changed while you were offline: it is now '.strtolower($statusLabelNow).'. Your decision was not applied.', 'canKeepMine' => false];
     }
 
     private static function closedAs(string $status): string

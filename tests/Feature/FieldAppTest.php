@@ -13,6 +13,7 @@ use App\Models\Lookup;
 use App\Models\Principal;
 use App\Models\Region;
 use App\Models\User;
+use App\Models\VisitPlan;
 use App\Services\Activities;
 use App\Services\Opportunities;
 use App\Services\Visits;
@@ -237,6 +238,37 @@ class FieldAppTest extends TestCase
         // and once applied, it stays applied
         $this->push($this->exec, 'complete', $out, $id, keepMine: true)->assertJson(['status' => 'applied', 'activityId' => $kept]);
         $this->assertSame(4, Activity::count());
+    }
+
+    public function test_week_plans_are_decided_on_the_phone(): void
+    {
+        Carbon::setTestNow('2026-11-26 10:00:00');
+        $this->visit($this->exec, '2026-12-01', $this->sunrise);
+        $this->visit($this->exec, '2026-12-02', $this->kims, '15:00');
+        $plan = VisitPlan::sole();
+        app(Visits::class)->submit($this->exec, $plan);
+        $at = '2026-11-26T11:00:00+05:30';
+        Carbon::setTestNow('2026-11-26 12:00:00');
+
+        // the RM's Today holds the plan in full, to decide without signal
+        $this->as($this->rm)->get('/today/pack')->assertJsonPath('waiting.plans.0.owner', 'Anand Rao')->assertJsonPath('waiting.plans.0.visits', 2)
+            ->assertJsonPath('waiting.plans.0.week', 'Week of 30 Nov')->assertJsonPath('waiting.plans.0.late', false)
+            ->assertJsonPath('waiting.plans.0.days.1.visits.0.account', 'KIMS Vijayawada')->assertJsonPath('waiting.plans.0.days.1.clusters.0', 'Vijayawada');
+        $this->as($this->exec)->get('/today/pack')->assertJsonCount(0, 'waiting.plans');
+        $this->as($this->execPune)->get('/today/pack')->assertJsonCount(0, 'waiting.plans');
+
+        $this->push($this->rm, 'plan_decision', ['plan_id' => $plan->id, 'approve' => false, 'at' => $at])->assertJson(['status' => 'failed'])->assertJsonPath('errors.reason', 'Say what to change.');
+        $this->push($this->exec, 'plan_decision', ['plan_id' => $plan->id, 'approve' => true, 'at' => $at])->assertJson(['status' => 'failed'])
+            ->assertJsonPath('errors.plan', 'Only the manager of the person who planned can decide.');
+        $this->push($this->execPune, 'plan_decision', ['plan_id' => $plan->id, 'approve' => true, 'at' => $at])->assertJson(['status' => 'failed', 'message' => 'This week plan is not one you can see.']);
+
+        $this->push($this->rm, 'plan_decision', ['plan_id' => $plan->id, 'approve' => true, 'at' => $at])->assertJson(['status' => 'applied', 'message' => 'Week plan approved.']);
+        $this->assertSame(['APPROVED', $this->rm->id], [$plan->fresh()->status, $plan->fresh()->decided_by]);
+        // decided again from another phone: the plan changed meanwhile, nothing applied
+        $this->push($this->rm, 'plan_decision', ['plan_id' => $plan->id, 'approve' => false, 'reason' => 'Add Guntur', 'at' => $at])
+            ->assertJson(['status' => 'conflict', 'message' => 'This week plan changed while you were offline: it is now approved. Your decision was not applied.']);
+        $this->assertSame('APPROVED', $plan->fresh()->status);
+        $this->as($this->rm)->get('/today/pack')->assertJsonCount(0, 'waiting.plans');
     }
 
     public function test_the_app_installs_and_signing_out_clears_the_phone(): void

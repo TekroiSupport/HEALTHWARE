@@ -4,12 +4,15 @@ namespace App\Services;
 
 use App\Domain\Field\SyncRules;
 use App\Domain\Lookups\LookupList;
+use App\Domain\Visits\VisitPlanRules;
 use App\Domain\Visits\VisitRules;
 use App\Models\Account;
 use App\Models\Activity;
 use App\Models\FieldChange;
 use App\Models\Lookup;
+use App\Models\QuoteVersion;
 use App\Models\User;
+use App\Models\VisitPlan;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class FieldSync
 {
-    public function __construct(private readonly Visits $visits, private readonly Activities $activities) {}
+    public function __construct(private readonly Visits $visits, private readonly Activities $activities, private readonly QuoteApprovals $approvals) {}
 
     /**
      * @param  array<string, mixed>  $payload
@@ -74,6 +77,8 @@ final class FieldSync
                 SyncRules::CHECK_IN => $this->checkIn($user, $data, $at),
                 SyncRules::UNPLANNED => $this->unplanned($user, $data, $at),
                 SyncRules::COMPLETE => $this->complete($user, $data, $at, $keepMine),
+                SyncRules::QUOTE_DECISION => $this->quoteDecision($user, $data),
+                SyncRules::PLAN_DECISION => $this->planDecision($user, $data),
             });
         } catch (ValidationException $e) {
             return $this->failed('It could not be saved.', array_map(fn ($m) => $m[0], $e->errors()));
@@ -144,6 +149,48 @@ final class FieldSync
     }
 
     /**
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private function quoteDecision(User $user, array $d): array
+    {
+        $v = QuoteVersion::query()->visibleTo($user)->with('opportunity')->lockForUpdate()->find($d['version_id']);
+        if ($v === null) {
+            return $this->failed('This quotation is not one you can see.');
+        }
+        $conflict = SyncRules::quoteDecisionConflict($v->status, $v->pending_role?->value, $d['seen_step'], $v->statusLabel());
+        if ($conflict !== null) {
+            return ['status' => SyncRules::CONFLICT, ...$conflict];
+        }
+        if (! $this->approvals->mayDecide($user, $v)) {
+            return $this->failed('This quotation is not waiting for you.');
+        }
+        $this->approvals->decide($user, $v, $d['action'], $d['remarks'] ?? null);
+        $done = ['approve' => 'Approved', 'reject' => 'Rejected', 'send_back' => 'Sent back', 'forward' => 'Forwarded to the NSM'][$d['action']];
+
+        return ['status' => SyncRules::APPLIED, 'message' => "{$done}: {$v->quote_no} v{$v->version}. The Sales Exec has been told."];
+    }
+
+    /**
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private function planDecision(User $user, array $d): array
+    {
+        $plan = VisitPlan::query()->visibleTo($user)->lockForUpdate()->find($d['plan_id']);
+        if ($plan === null) {
+            return $this->failed('This week plan is not one you can see.');
+        }
+        $conflict = SyncRules::planDecisionConflict($plan->status, VisitPlanRules::label($plan->status));
+        if ($conflict !== null) {
+            return ['status' => SyncRules::CONFLICT, ...$conflict];
+        }
+        $this->visits->decide($user, $plan, (bool) $d['approve'], $d['reason'] ?? null);
+
+        return ['status' => SyncRules::APPLIED, 'message' => $d['approve'] ? 'Week plan approved.' : 'Week plan returned.'];
+    }
+
+    /**
      * @return array<string, list<mixed>>
      */
     private function rules(string $kind): array
@@ -163,6 +210,17 @@ final class FieldSync
                 'next_action' => ['nullable', Lookup::rule(LookupList::NextAction)],
                 'follow_up_on' => ['nullable', 'date_format:Y-m-d'],
                 'remarks' => ['nullable', 'string', 'max:2000'],
+            ],
+            SyncRules::QUOTE_DECISION => [
+                'version_id' => ['required', 'integer'],
+                'action' => ['required', 'in:approve,reject,send_back,forward'],
+                'remarks' => ['nullable', 'string', 'max:1000'],
+                'seen_step' => ['required', 'string', 'max:10'],
+            ],
+            SyncRules::PLAN_DECISION => [
+                'plan_id' => ['required', 'integer'],
+                'approve' => ['required', 'boolean'],
+                'reason' => ['nullable', 'string', 'max:500'],
             ],
         };
     }

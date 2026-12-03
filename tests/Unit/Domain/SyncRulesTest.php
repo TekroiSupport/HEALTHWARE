@@ -36,4 +36,18 @@ class SyncRulesTest extends TestCase
             $this->assertTrue($c['canKeepMine'], 'theirs can be kept as an activity of its own');
         }
     }
+
+    public function test_a_decision_made_offline_applies_only_if_nothing_moved(): void
+    {
+        $this->assertNull(S::quoteDecisionConflict('PENDING', 'RM', 'RM', 'Pending RM'));
+        $this->assertSame(['message' => 'This quotation changed while you were offline: it is now Pending NSM. Your decision was not applied.', 'canKeepMine' => false],
+            S::quoteDecisionConflict('PENDING', 'NSM', 'RM', 'Pending NSM'));
+        $this->assertNotNull(S::quoteDecisionConflict('APPROVED', null, 'NSM', 'Approved'));
+        $this->assertNotNull(S::quoteDecisionConflict('DRAFT', null, 'RM', 'Draft'), 'sent back and being revised');
+        $this->assertNotNull(S::quoteDecisionConflict('PENDING', null, null, 'Pending'));
+
+        $this->assertNull(S::planDecisionConflict('SUBMITTED', 'Waiting for approval'));
+        $this->assertSame('This week plan changed while you were offline: it is now returned. Your decision was not applied.', S::planDecisionConflict('RETURNED', 'Returned')['message']);
+        $this->assertFalse(S::planDecisionConflict('APPROVED', 'Approved')['canKeepMine']);
+    }
 }

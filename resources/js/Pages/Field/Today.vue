@@ -104,6 +104,24 @@ function unplanned(fix) {
 }
 const chip = (on) => (on ? 'border-brand bg-brand text-brand-ink' : 'border-line bg-card');
 const open360 = ref(null);
+
+// what waits for this approver (prototype "Approvals waiting" and "Plan review"), decided here even offline
+const waiting = computed(() => p.value.waiting ?? { quotes: 0, plans: [] });
+const openPlan = ref(null);
+const returning = ref(null);
+const reason = ref('');
+const reasonError = ref('');
+const planDecision = (plan) => field.queue.filter((q) => q.kind === 'plan_decision' && q.payload.plan_id === plan.id).pop() ?? null;
+function decidePlan(plan, approve) {
+    reasonError.value = '';
+    if (!approve && !reason.value.trim()) {
+        reasonError.value = 'Say what to change.';
+        return;
+    }
+    enqueue('plan_decision', { plan_id: plan.id, approve, reason: approve ? null : reason.value.trim() }, `${approve ? 'Approve' : 'Return'} · ${plan.owner}'s ${plan.week.replace('Week', 'week')}`);
+    returning.value = null;
+    reason.value = '';
+}
 </script>
 
 <template>
@@ -120,6 +138,47 @@ const open360 = ref(null);
         <a v-if="pending.length" href="/today/sync" class="mt-3 block rounded-lg bg-chip px-3 py-2 text-sm">
             {{ plural(pending.length, 'change', 'changes') }} waiting in Sync<span v-if="field.syncing"> · sending…</span> ›
         </a>
+
+        <section v-if="waiting.quotes || waiting.plans.length" class="mt-4 rounded-xl border border-brand bg-card">
+            <h2 class="border-b border-line px-4 py-3 font-semibold">Waiting for you</h2>
+            <a v-if="waiting.quotes" href="/approvals" class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+                <span><span class="text-xl font-semibold">{{ waiting.quotes }}</span> {{ waiting.quotes === 1 ? 'quotation' : 'quotations' }} to approve</span>
+                <span class="text-brand">Open ›</span>
+            </a>
+            <ul class="divide-y divide-line">
+                <li v-for="plan in waiting.plans" :key="plan.id" class="px-4 py-3">
+                    <button type="button" class="w-full text-left" :aria-expanded="openPlan === plan.id" @click="openPlan = openPlan === plan.id ? null : plan.id">
+                        <span class="font-medium">{{ plan.owner }} · {{ plan.week }}</span>
+                        <span class="block text-sm text-muted">{{ plural(plan.visits, 'visit', 'visits') }} · submitted {{ plan.submittedAt }}<span v-if="plan.late" class="text-bad"> · after the week began</span></span>
+                    </button>
+                    <template v-if="planDecision(plan)">
+                        <p class="mt-2 text-sm">
+                            <template v-if="planDecision(plan).state === 'synced'">{{ planDecision(plan).message }}</template>
+                            <template v-else>{{ planDecision(plan).payload.approve ? 'Approved' : 'Returned' }} on the phone · waiting to sync. It applies only if the plan is unchanged.</template>
+                        </p>
+                        <a v-if="['conflict', 'failed'].includes(planDecision(plan).state)" href="/today/sync" class="text-sm font-medium text-bad underline">Not applied: see Sync</a>
+                    </template>
+                    <div v-if="openPlan === plan.id" class="mt-3 space-y-2 text-sm">
+                        <div v-for="d in plan.days" :key="d.day" class="rounded-lg border border-line bg-bg p-2">
+                            <p class="font-medium">{{ d.day }} <span class="font-normal text-muted">· {{ d.clusters.join(' · ') }}</span></p>
+                            <p v-for="(v, i) in d.visits" :key="i">{{ v.time }} {{ v.account }} <span class="text-muted">· {{ v.purpose }}</span></p>
+                        </div>
+                        <div v-if="!planDecision(plan)" class="space-y-2">
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink" @click="decidePlan(plan, true)">Approve</button>
+                                <button type="button" class="rounded-lg border border-line px-4 py-2" @click="returning = returning === plan.id ? null : plan.id">Return to change</button>
+                            </div>
+                            <div v-if="returning === plan.id">
+                                <label :for="`reason-${plan.id}`" class="font-medium">What to change <span class="text-bad" aria-hidden="true">*</span></label>
+                                <textarea :id="`reason-${plan.id}`" v-model="reason" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border border-line bg-card px-3 py-2" />
+                                <p v-if="reasonError" class="text-bad">{{ reasonError }}</p>
+                                <button type="button" class="mt-1 rounded-lg bg-bad px-4 py-2 font-semibold text-white" @click="decidePlan(plan, false)">Return</button>
+                            </div>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </section>
 
         <section v-if="p.overdue.length" class="mt-4 rounded-xl border border-bad bg-card">
             <h2 class="border-b border-line px-4 py-3 font-semibold text-bad">Overdue · {{ p.overdue.length }}</h2>
