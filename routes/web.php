@@ -21,6 +21,7 @@ use App\Http\Controllers\NotYetPostedController;
 use App\Http\Controllers\OpportunityController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SerialController;
 use App\Http\Controllers\TargetController;
 use App\Http\Controllers\ToumaiController;
@@ -204,6 +205,12 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::post('/toumai/{programme}/instruments', [ToumaiController::class, 'instrument'])->whereNumber('programme')->name('toumai.instrument');
         Route::post('/toumai/{programme}/cases', [ToumaiController::class, 'case'])->whereNumber('programme')->name('toumai.case');
     });
+
+    // Reports (section 16)
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/{code}', [ReportController::class, 'show'])->where('code', 'R\d{2}')->name('reports.show');
+    Route::get('/reports/{code}/excel', [ReportController::class, 'export'])->where('code', 'R\d{2}')->name('reports.export');
+    Route::get('/reports/{code}/print', [ReportController::class, 'print'])->where('code', 'R\d{2}')->name('reports.print');
 
     // Targets and achievement (section 15)
     Route::get('/targets', [TargetController::class, 'index'])->name('targets.index');

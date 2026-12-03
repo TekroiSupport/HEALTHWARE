@@ -505,6 +505,15 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 - **RM:** team target vs achievement with drill to each Exec; open PI revenue with drill to PIs; overall open quotations; region MSP deviation with drill to transactions; approvals waiting; team pipeline and stage movement; lead funnel by source and leads by event; demos by member and model; cold calls; team AR and travel.
 - **NSM:** national target vs achievement by manager; GM by invoiced transactions; open PI revenue and GM; overall open quotations revenue and GM; MSP deviation by all managers; principal order forecast; lead funnel by source and Region; robotic report; demos, cold calls, events, travel by manager; AR and renewals.
 
+As built (Phase 7a; SAP reports and dashboards follow):
+
+- **Reports** (menu "Reports", `/reports`): the catalogue R01–R27, grouped, showing only the reports the user's role may run (I own, T team, N national). Reports that live on their own screen link there (R01 and R02 Targets, R11 Robotic report, R13 Forecast); those not built yet say why.
+- **Every report runs in the user's own scope** (section 3.2): it starts from the same visibility as the screens, and filters can only narrow it. The filters are period (month, quarter, financial year), Region, Cluster, principal and a person within the user's scope, as each report allows.
+- **GM and cost are shown to the NSM only** (R06, R07).
+- **Excel**: a real .xlsx file, with numbers as numbers and text never turned into a formula. **PDF**: a print view, landscape A4, to print or save as PDF.
+- Built in 7a: R06 open PIs, R07 overall open quotations, R08 MSP deviation, R09 approvals pending and turnaround, R10 prospect staging, R12 BOM tracker, R15 lead funnel by source, R16 leads vs opportunities, R17 leads by event, R18 cold calls, R19 win and loss, R20 demos, R21 events calendar, R22 activities.
+- R23 travel waits for the field app's visit log [D12]. R25 incentive waits for HWPL's policy [D13].
+
 ## 17. Notifications, WhatsApp and AI
 
 - Channels: in-app (pop-up and list), push on the field app, email, WhatsApp Business API [decision D14]. Every outbound message is logged with recipient, channel, template, time and delivery status.
