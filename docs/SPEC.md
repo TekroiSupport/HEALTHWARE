@@ -593,6 +593,14 @@ As built (Phase 7c):
 - WhatsApp and email to customers only to contacts with consent for that channel; templates approved by HWPL.
 - Notifications fire on: lead assigned, approval needed/decided, demo approved/PCPNDT, follow-up due, escalation, failed posting on your record.
 - AI features (all drafts for human approval): follow-up message drafts (section 14), Account 360 summary, call note clean-up, "Ask TEKAI" question answering over the user's own scoped data. The AI sees only data the user may see.
+- As built (daily digest, Phase 9c): each morning at `CRM_DIGEST_TIME` (07:30), `crm:send-digests` sends everyone except Admin and dealers "Your day · Tue 15 Dec":
+  - today's planned activities (the first three with their times);
+  - overdue ones;
+  - what waits for them: quotations to approve, week plans to review, follow-up drafts;
+  - for a manager, their direct reports' overdue activities;
+  - yesterday: activities done, new leads assigned, their quotations decided by others.
+
+  It comes in the app, and by email or WhatsApp as chosen on "My notifications". With nothing for today or waiting, nothing is sent (yesterday alone is not worth a message). It is on for everyone until switched off: "Daily digest · on/off" on Home (as in the prototype) and on My notifications.
 - As built (AI, Phase 9b): the AI is off by default (`AI_DRIVER=none`) [D28]. With `AI_DRIVER=anthropic`, follow-up drafts are written by Claude (`AI_MODEL`, default `claude-opus-5-5`, low effort, a JSON answer of subject and message; on a policy decline the API retries on its default fallback model). It receives only the draft's facts: follow-up type, the Exec's name, customer, hospital, city, record and stage, product, requirement, expected close, the issued quotation's number and validity, days without contact, the last interaction and its outcome, the pending action and up to three earlier follow-up messages. Never MSP, cost, margin or amounts. Any error, refusal, empty or over-long answer gives the standard draft. The AI never sends, approves, prices or routes anything.
 
 As built (messaging):

@@ -21,13 +21,16 @@ use Illuminate\Notifications\Notifiable;
  */
 #[Fillable([
     'name', 'email', 'password', 'role', 'approver_roles', 'manager_id', 'mobile',
-    'sap_slp_code', 'dealer_card_code', 'company', 'active', 'notify_email', 'notify_whatsapp',
+    'sap_slp_code', 'dealer_card_code', 'company', 'active', 'notify_email', 'notify_whatsapp', 'digest',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /** New people get the daily digest until they switch it off (docs/SPEC.md section 17). */
+    protected $attributes = ['digest' => true];
 
     /**
      * @return array<string, string>
@@ -42,6 +45,7 @@ class User extends Authenticatable
             'active' => 'boolean',
             'notify_email' => 'boolean',
             'notify_whatsapp' => 'boolean',
+            'digest' => 'boolean',
             'last_login_at' => 'datetime',
         ];
     }

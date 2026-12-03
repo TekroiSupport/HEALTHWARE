@@ -6,7 +6,8 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
-const props = defineProps({ email: Object, whatsapp: Object, recent: Array });
+const props = defineProps({ email: Object, whatsapp: Object, digest: Object, recent: Array });
+const toggleDigest = () => router.put('/my-notifications/digest', { on: !props.digest.on }, { preserveScroll: true });
 const page = usePage();
 const errors = computed(() => page.props.errors ?? {});
 const status = computed(() => page.props.flash?.status);
@@ -50,6 +51,14 @@ function save() {
         </div>
     </form>
 
+    <section v-if="digest.available" class="mt-4 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm">
+        <span class="min-w-0">
+            <span class="block font-medium">Daily digest · {{ digest.on ? 'on' : 'off' }}</span>
+            <span class="block text-muted">Each morning at {{ digest.time }}: today's activities, what is overdue and what waits for you. It comes the ways chosen above, and always in the app.</span>
+        </span>
+        <button type="button" class="rounded-lg border border-line px-3 py-1.5" @click="toggleDigest">{{ digest.on ? 'Switch off' : 'Switch on' }}</button>
+    </section>
+
     <h2 class="mt-6 text-lg font-semibold">Recent</h2>
     <p v-if="!recent.length" class="mt-2 text-sm text-muted">No notifications yet.</p>
     <ul v-else class="mt-2 max-w-xl divide-y divide-line rounded-xl border border-line bg-card text-sm">
@@ -59,7 +68,7 @@ function save() {
                     <span class="min-w-0" :class="n.read ? '' : 'font-semibold'">{{ n.title }}</span>
                     <span class="shrink-0 text-muted">{{ n.when }}</span>
                 </span>
-                <span class="block text-muted">{{ n.body }}</span>
+                <span class="block whitespace-pre-line text-muted">{{ n.body }}</span>
             </a>
         </li>
     </ul>

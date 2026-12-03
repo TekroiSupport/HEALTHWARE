@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import Dashboard from '../Components/Dashboard.vue';
 
 defineProps({
@@ -7,18 +7,28 @@ defineProps({
     today: { type: Array, default: () => [] },
     overdue: { type: Array, default: () => [] },
     followUps: { type: Number, default: 0 },
+    digest: { type: Boolean, default: null },
     dashboard: { type: String, default: null },
     crm: { type: Object, default: null },
     sap: { type: Object, default: null },
     period: { type: String, default: '' },
     periods: { type: Array, default: () => [] },
 });
+const toggleDigest = (on) => router.put('/my-notifications/digest', { on }, { preserveScroll: true });
 </script>
 
 <template>
     <Head title="Home" />
-    <h1 class="text-2xl font-semibold">Home</h1>
-    <p class="mt-1 text-muted">Your numbers, today's plan and what needs you.</p>
+    <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+            <h1 class="text-2xl font-semibold">Home</h1>
+            <p class="mt-1 text-muted">Your numbers, today's plan and what needs you.</p>
+        </div>
+        <button v-if="digest !== null" type="button" class="h-8 rounded-lg border border-line px-3 text-sm text-muted" :aria-pressed="digest" title="A summary of your day each morning" @click="toggleDigest(!digest)">
+            Daily digest · {{ digest ? 'on' : 'off' }}
+        </button>
+    </div>
+    <p v-if="$page.props.flash?.status" class="mt-3 rounded-lg bg-chip px-3 py-2 text-sm" role="status">{{ $page.props.flash.status }}</p>
 
     <Dashboard v-if="dashboard && crm" class="mt-6" :kind="dashboard" :crm="crm" :sap="sap" :period="period" :periods="periods" />
 
@@ -71,7 +81,7 @@ defineProps({
                         <!-- a plain link: opening marks it read on the server, then goes to what it is about -->
                         <a :href="`/notifications/${n.id}`" class="block p-4 hover:bg-bg">
                             <p class="font-medium">{{ n.title }}</p>
-                            <p class="text-sm text-muted">{{ n.body }} · {{ n.at }}</p>
+                            <p class="text-sm whitespace-pre-line text-muted">{{ n.body }} · {{ n.at }}</p>
                         </a>
                     </li>
                 </ul>
