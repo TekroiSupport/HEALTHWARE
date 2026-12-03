@@ -23,6 +23,7 @@ class Activity extends Model
             'follow_up_on' => 'date',
             'completed_at' => 'datetime',
             'reminded_at' => 'datetime',
+            'checked_in_at' => 'datetime',
         ];
     }
 

@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import CheckIn from '../../Components/CheckIn.vue';
 import Field from '../../Components/Field.vue';
 import { localDate } from '../../dates.js';
 
@@ -8,6 +9,8 @@ const props = defineProps({
     activity: { type: Object, required: true },
     options: { type: Object, required: true },
     canWork: { type: Boolean, required: true },
+    canCheckIn: { type: Boolean, default: false },
+    maxAccuracy: { type: Number, default: 250 },
 });
 
 const page = usePage();
@@ -47,6 +50,12 @@ const linkHref = { lead: '/leads/', opportunity: '/opportunities/', account: '/a
     </p>
 
     <p v-if="status" class="mt-4 rounded-lg bg-chip px-3 py-2 text-sm" role="status">{{ status }}</p>
+
+    <section v-if="canCheckIn" class="mt-6 max-w-2xl rounded-xl border border-brand bg-card p-4">
+        <p class="mb-3 text-sm text-muted">At the site? Check in with your location.</p>
+        <CheckIn :url="`/activities/${a.id}/check-in`" :max-accuracy="maxAccuracy" />
+    </section>
+    <p v-if="a.checkedIn" class="mt-4 text-sm"><span class="text-muted">Checked in</span> {{ a.checkedIn }}</p>
 
     <section v-if="a.status !== 'PLANNED'" class="mt-6 max-w-2xl rounded-xl border border-line bg-card p-4 text-sm">
         <p v-if="a.completedAt"><span class="text-muted">Done</span> {{ a.completedAt }}</p>

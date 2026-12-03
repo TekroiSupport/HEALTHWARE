@@ -147,6 +147,16 @@ const choose = (e) => router.get('/', { period: e.target.value }, { preserveScro
                 </ul>
             </section>
 
+            <section v-if="crm.visits" class="min-w-0 rounded-xl border border-line bg-card p-4 text-sm">
+                <h3 class="font-semibold">Plan vs actual visits · {{ periodLabel }}</h3>
+                <p v-if="!crm.visits.planned && !crm.visits.unplanned" class="mt-2 text-muted">No visit planned or logged.</p>
+                <template v-else>
+                    <p class="mt-2"><span class="text-xl font-semibold">{{ crm.visits.visited }}</span> of {{ crm.visits.planned }} planned visited · {{ pct(crm.visits.compliance) }} of those due</p>
+                    <p class="text-muted"><span :class="crm.visits.missed ? 'text-bad' : ''">{{ crm.visits.missed }} missed</span> · {{ crm.visits.unplanned }} unplanned · {{ crm.visits.km.toLocaleString('en-IN') }} km between check-ins</p>
+                </template>
+                <Link href="/reports/R23" class="mt-1 inline-block text-brand underline">Travel and visits (R23)</Link>
+            </section>
+
             <section class="min-w-0 rounded-xl border border-line bg-card p-4 text-sm">
                 <h3 class="font-semibold">Receivables</h3>
                 <p v-if="loading" class="mt-2 text-muted">Reading SAP…</p>

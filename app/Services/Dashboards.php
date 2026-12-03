@@ -17,6 +17,7 @@ use App\Reports\Catalogue\LeadFunnel;
 use App\Reports\Catalogue\MspDeviation;
 use App\Reports\Catalogue\OpenQuotations;
 use App\Reports\Catalogue\ReceivablesAgeing;
+use App\Reports\Catalogue\Travel;
 use App\Reports\Report;
 use App\Reports\ReportFilters;
 use App\Reports\SapReport;
@@ -64,6 +65,7 @@ final class Dashboards
         $pending = QuoteVersion::query()->visibleTo($user)->where('status', QuoteWorkflow::PENDING)->count();
         $turnaround = $this->medianHours($user);
         $demos = $this->demoConversion($user);
+        $visits = (new Travel)->run($user, $f)['totals'];
         $belowValue = array_sum(array_map(fn ($r) => $r['msp'] !== null ? max(0, $r['msp'] - $r['net']) * $r['quantity'] : 0, $msp['rows']));
 
         return [
@@ -75,6 +77,8 @@ final class Dashboards
             'funnel' => array_slice(array_map(fn ($r) => ['source' => $r['source'], 'total' => $r['total'], 'converted' => $r['CONVERTED'], 'conversion' => $r['conversion']], $funnel['rows']), 0, 6),
             'approvals' => ['pending' => $pending, 'medianHours' => $turnaround],
             'demos' => $demos,
+            'visits' => ['planned' => $visits['planned'], 'visited' => $visits['visited'], 'missed' => $visits['missed'], 'unplanned' => $visits['unplanned'],
+                'km' => $visits['km'], 'compliance' => Report::share($visits['visited'], $visits['visited'] + $visits['missed'])],
             'openPi' => (float) QuoteVersion::query()->visibleTo($user)->where('category', 'PI')->whereIn('status', [QuoteWorkflow::APPROVED, QuoteWorkflow::ISSUED])
                 ->whereIn('opportunity_id', (clone $opps)->whereNotIn('stage', ['E', 'F', 'C5'])->select('opportunities.id'))
                 ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', now()->toDateString()))->sum('total_net'),

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Activities\ActivityRules;
 use App\Domain\Identity\Role;
 use App\Domain\Lookups\LookupList;
+use App\Domain\Visits\VisitRules;
 use App\Models\Account;
 use App\Models\Activity;
 use App\Models\Doctor;
@@ -86,6 +87,8 @@ class ActivityController extends Controller
                 'followUpActivityId' => $a->follow_up_activity_id,
                 'rescheduledToId' => $a->rescheduled_to_id,
                 'completedAt' => $a->completed_at?->format('d M Y, H:i'),
+                'checkedIn' => $a->checked_in_at ? $a->checked_in_at->format('d M Y, H:i').' · '.($a->check_in_method === VisitRules::GPS ? 'location to '.$a->check_in_accuracy_m.' m' : 'no location: '.$a->check_in_note) : null,
+                'inPlan' => $a->visit_plan_id !== null,
                 'links' => array_filter([
                     'lead' => $a->lead ? ['id' => $a->lead->id, 'name' => $a->lead->contact_name] : null,
                     'opportunity' => $a->opportunity ? ['id' => $a->opportunity->id, 'name' => $a->opportunity->title] : null,
@@ -95,6 +98,10 @@ class ActivityController extends Controller
             ],
             'options' => $this->options(),
             'canWork' => $this->mayWork($request->user(), $a) && $a->status === ActivityRules::PLANNED,
+            // a visit or demo is checked in on the spot by its owner, on its day (section 14)
+            'canCheckIn' => $a->owner_id === $request->user()->id && $request->user()->role->maySell() && in_array($a->type, ['SITE_VISIT', 'DEMO'], true)
+                && $a->status === ActivityRules::PLANNED && $a->checked_in_at === null && $a->starts_at->isToday(),
+            'maxAccuracy' => VisitRules::MAX_ACCURACY_M,
         ]);
     }
 

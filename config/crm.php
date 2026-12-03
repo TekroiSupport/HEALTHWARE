@@ -65,4 +65,7 @@ return [
     'robotic_advance_percent' => (float) env('CRM_ROBOTIC_ADVANCE_PERCENT', 10),
 
     'credit_hold_overdue_days' => (int) env('CRM_CREDIT_HOLD_OVERDUE_DAYS', 90),
+
+    // Travel (section 14, decision D12): the amount per km of check-in distance. Unset: R23 shows km only.
+    'travel_rate_per_km' => is_numeric(env('CRM_TRAVEL_RATE_PER_KM')) ? (float) env('CRM_TRAVEL_RATE_PER_KM') : null,
 ];
