@@ -134,6 +134,10 @@ final class Robotics
      */
     public function moved(Opportunity $o, Stage $from, Stage $to): void
     {
+        // won: the site's Toumai programme opens at R1 (section 23.5, G1)
+        if ($to === Stage::C5) {
+            app(Toumai::class)->open($o);
+        }
         $r = $o->robotic;
         if ($r === null || ! $to->isRobotic()) {
             return;

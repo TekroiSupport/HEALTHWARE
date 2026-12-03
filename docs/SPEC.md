@@ -660,6 +660,21 @@ Field app screens: Sign-in, Today, Week plan, Log visit, New lead, Account 360, 
 - Stages **R1 Site survey → R2 Case scheduling → R3 Surgeon training → R4 Theatre-team training → R5 Go-live**, with cases done and instruments.
 - Section 24 explains how this relates to the C1–C5 robotic sales stages.
 
+As built (Phase 6b):
+
+- **A programme opens automatically** when a robotic opportunity reaches C5 Close, once per opportunity. It records the site (the account), the owning Sales Exec, and a Clinical Apps engineer whom the Exec, the RM or the NSM assigns.
+- **Steps R1 to R5, in order** (pure, `ToumaiRules`). A step is marked done only when its rule is met:
+  - R1: every site-survey item OK (items from the lookup list `toumai_survey_item`, which Clinical Apps refine);
+  - R2: the first case date scheduled;
+  - R3: surgeons trained;
+  - R4: theatre staff trained;
+  - R5: the first case done and logged.
+
+  Then the site is **Live**. Each step keeps its date, who completed it and a note.
+- **Cases** are logged from R3: date (not in the future), surgeon, procedure and the instruments used.
+- **Instruments** are registered with their number of uses. Each case uses each instrument once. Ten uses left or fewer is flagged, and an instrument at the end of its life cannot be used.
+- **Who**: the Exec and their team, the NSM, Sales Support, and the engineer assigned work on it; others do not see it. The list shows each site's step, cases (committed a month, or this month once live) and instruments near the end of their life. The opportunity links to its programme.
+
 ### 23.6 Library
 
 - Items by type (brochure, spec sheet, clinical paper, competitor sheet, demo video, price list, training, tender template) and principal, with version, size, languages, update date and download count.

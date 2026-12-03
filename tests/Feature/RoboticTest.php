@@ -12,6 +12,7 @@ use App\Models\OrderRequest;
 use App\Models\Principal;
 use App\Models\QuoteVersion;
 use App\Models\Region;
+use App\Models\ToumaiProgramme;
 use App\Models\User;
 use App\Sap\SapAccountFinancials;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -164,6 +165,7 @@ class RoboticTest extends TestCase
         $o->refresh();
         $this->assertTrue($o->stage->isWon());
         $this->assertSame(180000000.0, $o->weightedValue());
+        $this->assertSame(['R1', $this->exec->id], [ToumaiProgramme::sole()->step, ToumaiProgramme::sole()->owner_id], 'the site\'s Toumai programme opens');
         $this->move('C4')->assertSessionHasErrors('stage');   // only the RM or NSM reopens
     }
 

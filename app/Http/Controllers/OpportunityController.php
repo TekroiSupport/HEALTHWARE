@@ -19,6 +19,7 @@ use App\Models\Opportunity;
 use App\Models\OpportunityHistory;
 use App\Models\Principal;
 use App\Models\QuoteVersion;
+use App\Models\ToumaiProgramme;
 use App\Models\User;
 use App\Services\Opportunities;
 use App\Services\Orders;
@@ -583,6 +584,7 @@ class OpportunityController extends Controller
                 'probability' => $r?->probability, 'purchase_month' => $r?->purchase_month,
             ],
             'confirmedBy' => $r?->confirmer?->name,
+            'programme' => ToumaiProgramme::where('opportunity_id', $o->id)->value('id'),
             'accountType' => Lookup::where('list', LookupList::AccountClassification->value)->where('code', $o->account->classification)->value('label') ?? $o->account->classification,
             'region' => $o->account->cluster->region->name.' · '.$o->account->cluster->name,
             'advanceReceipts' => $o->stage === Stage::C4 && $mayWork ? app(Robotics::class)->advance($o)['receipts'] : [],

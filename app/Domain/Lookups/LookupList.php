@@ -39,6 +39,7 @@ enum LookupList: string
     case ContactRole = 'contact_role';
     case PcpndtDocument = 'pcpndt_document';
     case DemoFeedbackQuestion = 'demo_feedback_question';
+    case ToumaiSurveyItem = 'toumai_survey_item';
 
     public const OTHER = 'OTHER';
 
@@ -153,6 +154,10 @@ enum LookupList: string
                 'CALL_BACK' => 'Asked to call back', self::OTHER => 'Other',
             ],
             self::EquipmentStatus => [],
+            self::ToumaiSurveyItem => [ // R1 site survey of a Toumai site; Clinical Apps refine the list
+                'OT_SPACE' => 'OT size and layout', 'POWER' => 'Power and UPS', 'NETWORK' => 'Network', 'CSSD' => 'Sterilisation (CSSD)',
+                'STORAGE' => 'Instrument storage', 'ACCESS' => 'Access route for delivery',
+            ],
         };
     }
 
