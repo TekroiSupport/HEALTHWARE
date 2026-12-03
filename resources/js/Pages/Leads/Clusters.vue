@@ -6,6 +6,7 @@ const props = defineProps({
     counts: { type: Object, required: true },
     clusters: { type: Array, required: true },
     inbox: { type: Array, required: true },
+    queues: { type: Object, default: () => ({}) },
     canCreate: { type: Boolean, required: true },
 });
 
@@ -30,6 +31,8 @@ function assign(lead) {
             </p>
         </div>
         <div class="flex gap-2">
+            <Link v-if="queues.transfers" href="/leads?queue=transfers" class="rounded-lg border border-warn bg-warn-soft px-4 py-2 text-warn">{{ queues.transfers }} from other regions</Link>
+            <Link v-if="queues.unrouted" href="/leads?queue=unrouted" class="rounded-lg border border-warn bg-warn-soft px-4 py-2 text-warn">{{ queues.unrouted }} not routed</Link>
             <Link href="/leads?view=list" class="rounded-lg border border-line bg-card px-4 py-2">List view</Link>
             <Link v-if="canCreate" href="/leads/new" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink">+ New lead</Link>
         </div>

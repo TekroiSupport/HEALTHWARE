@@ -3,15 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Identity\MobileNumber;
+use App\Domain\Identity\Role;
 use App\Domain\Leads\LeadFlow;
 use App\Domain\Leads\LeadStatus;
+use App\Domain\Leads\LeadTransfer as LeadTransferRule;
 use App\Domain\Lookups\LookupList;
 use App\Domain\Territory\ClusterResolver;
 use App\Models\Account;
 use App\Models\Cluster;
+use App\Models\Event;
 use App\Models\Lead;
 use App\Models\LeadHistory;
+use App\Models\LeadTransfer;
 use App\Models\Lookup;
+use App\Models\Region;
 use App\Models\User;
 use App\Services\Leads;
 use App\Services\Territory;
@@ -58,7 +63,15 @@ class LeadController extends Controller
             'counts' => array_map('intval', (array) $counts),
             'labels' => $labels,
             'canCreate' => $user->role->maySell(),
+            'queues' => [
+                'unrouted' => self::mayRoute($user) ? (clone $base)->whereNull('cluster_id')->count() : 0,
+                'transfers' => $user->role === Role::Rm ? LeadTransfer::where('status', LeadTransferRule::PENDING)->whereIn('to_region_id', $user->regions()->pluck('regions.id'))->count() : 0,
+            ],
         ];
+
+        if (in_array($request->query('queue'), ['unrouted', 'transfers'], true)) {
+            return $this->queue($user, (string) $request->query('queue'), $shared);
+        }
 
         if ($managerView && $clusterId === null && $filter === 'all' && $search === '' && $request->query('view') !== 'list') {
             return Inertia::render('Leads/Clusters', $shared + [
@@ -94,8 +107,8 @@ class LeadController extends Controller
                 'city' => $l->city,
                 'source' => $labels['source'][$l->source] ?? $l->source,
                 'interest' => $labels['product'][$l->product_interest] ?? $l->product_interest,
-                'region' => $l->cluster->region->name,
-                'cluster' => $l->cluster->name,
+                'region' => $l->cluster?->region->name ?? 'Not routed',
+                'cluster' => $l->cluster?->name ?? 'waiting for Sales Ops',
                 'status' => $l->status->value,
                 'statusLabel' => $l->status->label(),
                 'owner' => $l->owner?->name,
@@ -125,7 +138,10 @@ class LeadController extends Controller
         $user = $request->user();
         $data = $this->validated($request, $territory);
 
-        $duplicates = $this->leads->possibleDuplicates($user->company, $data['mobile'] ?? null, $data['email'] ?? null);
+        $duplicates = [
+            ...$this->leads->possibleDuplicates($user->company, $data['mobile'] ?? null, $data['email'] ?? null),
+            ...$this->leads->hospitalMatches($user->company, $data['hospital_name'] ?? null, $data['city']),
+        ];
         if ($duplicates !== [] && blank($request->input('duplicate_reason'))) {
             return back()->withInput()->with('duplicates', $duplicates);
         }
@@ -156,8 +172,8 @@ class LeadController extends Controller
                 'accountId' => $l->account_id,
                 'city' => $l->city,
                 'pin' => $l->pin,
-                'region' => $l->cluster->region->name,
-                'cluster' => $l->cluster->name,
+                'region' => $l->cluster?->region->name ?? 'Not routed',
+                'cluster' => $l->cluster?->name ?? 'waiting for Sales Ops',
                 'interest' => $labels['product'][$l->product_interest] ?? $l->product_interest,
                 'source' => $labels['source'][$l->source] ?? $l->source,
                 'requirement' => $l->requirement,
@@ -192,6 +208,96 @@ class LeadController extends Controller
                 'products' => Lookup::options(LookupList::ProductCategory),
             ],
             'profile' => $l->only(['specialty', 'contact_role', 'hospital_name', 'product_interest', 'requirement', 'email']),
+            'event' => $l->event_id ? Event::whereKey($l->event_id)->first(['id', 'name'])?->only(['id', 'name']) : null,
+            'transfer' => $this->pendingTransfer($l),
+            'transferRegions' => $user->role === Role::Rm && $l->status->isOpen()
+                ? Region::where('company', $user->company)->whereNotIn('id', $user->regions()->pluck('regions.id'))->orderBy('name')->get(['id', 'name'])
+                : [],
+            'routeClusters' => $l->cluster_id === null && self::mayRoute($user) ? $this->options($user)['clusters'] : [],
+        ]);
+    }
+
+    public function requestTransfer(Request $request, int $lead): RedirectResponse
+    {
+        $l = $this->visible($request, $lead);
+        $data = $request->validate([
+            'to_region_id' => ['required', 'integer', Rule::exists('regions', 'id')->where('company', $request->user()->company)],
+            'reason' => ['required', 'string', 'max:250'],
+        ], ['to_region_id.required' => 'Choose the region.', 'reason.required' => 'Say why the lead belongs to that region.']);
+        $this->leads->requestTransfer($request->user(), $l, Region::findOrFail($data['to_region_id']), $data['reason']);
+
+        return back()->with('status', 'Sent to the Regional Manager of that region to approve.');
+    }
+
+    public function decideTransfer(Request $request, int $transfer): RedirectResponse
+    {
+        $t = LeadTransfer::whereKey($transfer)->whereHas('lead', fn ($q) => $q->where('company', $request->user()->company))->firstOrFail();
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['approve', 'reject'])],
+            'owner_id' => ['nullable', 'integer'],
+            'remarks' => ['nullable', 'string', 'max:250'],
+        ]);
+        $approve = $data['action'] === 'approve';
+        $this->leads->decideTransfer($request->user(), $t, $approve, $approve && isset($data['owner_id']) ? User::find($data['owner_id']) : null, $data['remarks'] ?? null);
+
+        return back()->with('status', $approve ? 'Lead taken and assigned.' : 'Transfer refused. The other Regional Manager has been told.');
+    }
+
+    public function route(Request $request, int $lead): RedirectResponse
+    {
+        abort_unless(self::mayRoute($request->user()), 403);
+        $l = $this->visible($request, $lead);
+        $data = $request->validate(['cluster_id' => ['required', 'integer']], ['cluster_id.required' => 'Choose the cluster.']);
+        $cluster = Cluster::whereKey($data['cluster_id'])->whereHas('region', fn ($q) => $q->where('company', $request->user()->company))->firstOrFail();
+        $this->leads->route($request->user(), $l, $cluster);
+
+        return back()->with('status', "Routed to {$cluster->name}. Its Regional Manager can assign it now.");
+    }
+
+    /**
+     * @return array{id: int, region: string, reason: string, by: string|null}|null
+     */
+    private function pendingTransfer(Lead $l): ?array
+    {
+        $t = LeadTransfer::where('lead_id', $l->id)->where('status', LeadTransferRule::PENDING)->with('toRegion:id,name', 'requester:id,name')->first();
+
+        return $t === null ? null : ['id' => $t->id, 'region' => $t->toRegion->name, 'reason' => $t->reason, 'by' => $t->requester?->name];
+    }
+
+    /**
+     * Sales Ops (Sales Support), Marketing and the NSM route leads whose PIN or city is in no cluster.
+     */
+    public static function mayRoute(User $user): bool
+    {
+        return in_array($user->role, [Role::Support, Role::Marketing, Role::Nsm], true);
+    }
+
+    /**
+     * The Sales Ops queue (leads in no cluster) or the transfers waiting for this RM.
+     *
+     * @param  array<string, mixed>  $shared
+     */
+    private function queue(User $user, string $queue, array $shared): Response
+    {
+        if ($queue === 'unrouted') {
+            abort_unless(self::mayRoute($user), 403);
+            $rows = Lead::query()->visibleTo($user)->whereNull('cluster_id')->with('event:id,name')->orderBy('created_at')->limit(300)->get()
+                ->map(fn (Lead $l) => ['id' => $l->id, 'name' => $l->contact_name, 'hospital' => $l->hospital(), 'city' => $l->city, 'pin' => $l->pin,
+                    'event' => $l->event?->name, 'age' => $l->created_at->diffForHumans()]);
+        } else {
+            abort_unless($user->role === Role::Rm, 403);
+            $rows = LeadTransfer::where('status', LeadTransferRule::PENDING)->whereIn('to_region_id', $user->regions()->pluck('regions.id'))
+                ->with(['lead.cluster.region:id,name', 'lead.owner:id,name', 'requester:id,name', 'toRegion:id,name'])->orderBy('created_at')->limit(200)->get()
+                ->map(fn (LeadTransfer $t) => ['id' => $t->id, 'leadId' => $t->lead_id, 'name' => $t->lead->contact_name, 'hospital' => $t->lead->hospital(),
+                    'city' => $t->lead->city, 'from' => $t->lead->cluster?->region->name, 'to' => $t->toRegion->name, 'by' => $t->requester?->name,
+                    'reason' => $t->reason, 'owner' => $t->lead->owner?->name, 'age' => $t->created_at->diffForHumans()]);
+        }
+
+        return Inertia::render('Leads/Queue', $shared + [
+            'queue' => $queue,
+            'rows' => $rows,
+            'clusters' => $queue === 'unrouted' ? $this->options($user)['clusters'] : [],
+            'assignees' => $queue === 'transfers' ? $this->leads->assignees($user)->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values() : [],
         ]);
     }
 
@@ -305,6 +411,7 @@ class LeadController extends Controller
             'product_interest' => ['required', Lookup::rule(LookupList::ProductCategory)],
             'source' => ['required', Lookup::rule(LookupList::LeadSource)],
             'requirement' => ['nullable', 'string', 'max:2000'],
+            'event_id' => ['nullable', 'integer', Rule::exists('events', 'id')->where('company', $user->company)],
             'remarks' => [Rule::requiredIf($request->input('source') === LookupList::OTHER), 'nullable', 'string', 'max:2000'],
         ], [
             'mobile.required_without' => 'Give a mobile number or an email.',
@@ -407,6 +514,8 @@ class LeadController extends Controller
         return match ($h->kind) {
             'created' => 'Lead created ('.($labels['source'][$d['source'] ?? ''] ?? 'no source').')'.($h->to_owner_id ? '' : ', waiting to be assigned'),
             'assigned' => 'Assigned to '.($h->toOwner?->name ?? '—'),
+            'transfer' => 'Transfer to another region',
+            'routed' => 'Routed by Sales Ops',
             default => $status($h->from_status).' → '.$status($h->to_status)
                 .(isset($d['communication_type']) ? ' · '.($labels['communication'][$d['communication_type']] ?? $d['communication_type']) : '')
                 .(isset($d['cold_call_reason']) ? ' · '.($labels['cold'][$d['cold_call_reason']] ?? $d['cold_call_reason']) : '')
@@ -425,6 +534,9 @@ class LeadController extends Controller
             'roles' => Lookup::options(LookupList::ContactRole),
             'products' => Lookup::options(LookupList::ProductCategory),
             'sources' => Lookup::options(LookupList::LeadSource),
+            // an event must exist before leads are tagged to it (section 7.2): recent and coming ones
+            'events' => Event::ofCompany($user->company)->whereBetween('starts_on', [now()->subDays(120)->toDateString(), now()->addDays(60)->toDateString()])
+                ->orderByDesc('starts_on')->limit(100)->get()->map(fn (Event $e) => ['id' => $e->id, 'label' => "{$e->name} · {$e->city} · {$e->dates()}", 'type' => $e->type]),
             'accounts' => Account::query()->visibleTo($user)->orderBy('name')->limit(500)->get(['id', 'name', 'city', 'pin', 'cluster_id'])
                 ->map(fn (Account $a) => ['id' => $a->id, 'label' => "{$a->name} · {$a->city}", 'city' => $a->city, 'pin' => $a->pin, 'clusterId' => $a->cluster_id]),
             'clusters' => Cluster::with('region:id,name')

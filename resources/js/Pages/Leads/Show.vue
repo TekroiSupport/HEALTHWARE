@@ -14,7 +14,14 @@ const props = defineProps({
     profileOptions: { type: Object, required: true },
     profile: { type: Object, required: true },
     activities: { type: Object, required: true },
+    event: { type: Object, default: null },
+    transfer: { type: Object, default: null },
+    transferRegions: { type: Array, default: () => [] },
+    routeClusters: { type: Array, default: () => [] },
 });
+
+const sendAway = useForm({ to_region_id: '', reason: '' });
+const routeTo = useForm({ cluster_id: '' });
 
 const page = usePage();
 const status = computed(() => page.props.flash?.status);
@@ -209,7 +216,7 @@ function saveProfile() {
                     </div>
                     <div><dt class="text-muted">City · PIN</dt><dd>{{ lead.city }}{{ lead.pin ? ` · ${lead.pin}` : '' }}</dd></div>
                     <div><dt class="text-muted">Product interest</dt><dd>{{ lead.interest }}</dd></div>
-                    <div><dt class="text-muted">Source</dt><dd>{{ lead.source }}</dd></div>
+                    <div><dt class="text-muted">Source</dt><dd>{{ lead.source }}<template v-if="event"> · <Link :href="`/events/${event.id}`" class="text-brand underline">{{ event.name }}</Link></template></dd></div>
                     <div class="sm:col-span-2"><dt class="text-muted">Current requirement</dt><dd>{{ lead.requirement ?? '—' }}</dd></div>
                     <div v-if="lead.coldCallReason"><dt class="text-muted">Cold-call reason</dt><dd>{{ lead.coldCallReason }}</dd></div>
                     <div v-if="lead.closureReason"><dt class="text-muted">Closure reason</dt><dd>{{ lead.closureReason }}</dd></div>
@@ -219,6 +226,41 @@ function saveProfile() {
         </div>
 
         <aside class="space-y-6">
+            <section v-if="routeClusters.length" class="rounded-xl border border-warn bg-card p-4">
+                <h2 class="font-semibold">Route this lead</h2>
+                <p class="mt-1 text-sm text-muted">Its PIN and city are in no cluster. Choose one; its Regional Manager can then assign it.</p>
+                <form class="mt-3 space-y-3" novalidate @submit.prevent="routeTo.post(`/leads/${lead.id}/route`, { preserveScroll: true })">
+                    <Field id="route_cluster" label="Cluster" :error="routeTo.errors.cluster_id" required>
+                        <select id="route_cluster" v-model="routeTo.cluster_id" class="w-full rounded-lg border border-line bg-card px-3 py-2">
+                            <option value="" disabled>Choose</option>
+                            <option v-for="c in routeClusters" :key="c.id" :value="c.id">{{ c.label }}</option>
+                        </select>
+                    </Field>
+                    <button type="submit" class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-ink" :disabled="routeTo.processing">Route</button>
+                </form>
+            </section>
+
+            <section v-if="transfer" class="rounded-xl border border-warn bg-warn-soft p-4 text-sm text-warn">
+                <p class="font-semibold">Waiting for the Regional Manager of {{ transfer.region }}</p>
+                <p class="mt-1">{{ transfer.by }}: {{ transfer.reason }}</p>
+            </section>
+            <section v-else-if="transferRegions.length" class="rounded-xl border border-line bg-card p-4">
+                <h2 class="font-semibold">Send to another region</h2>
+                <p class="mt-1 text-sm text-muted">Its Regional Manager approves and assigns it.</p>
+                <form class="mt-3 space-y-3" novalidate @submit.prevent="sendAway.post(`/leads/${lead.id}/transfer`, { preserveScroll: true })">
+                    <Field id="to_region" label="Region" :error="sendAway.errors.to_region_id" required>
+                        <select id="to_region" v-model="sendAway.to_region_id" class="w-full rounded-lg border border-line bg-card px-3 py-2">
+                            <option value="" disabled>Choose</option>
+                            <option v-for="r in transferRegions" :key="r.id" :value="r.id">{{ r.name }}</option>
+                        </select>
+                    </Field>
+                    <Field id="transfer_reason" label="Why" :error="sendAway.errors.reason" required>
+                        <input id="transfer_reason" v-model="sendAway.reason" class="w-full rounded-lg border border-line bg-card px-3 py-2" maxlength="250" />
+                    </Field>
+                    <button type="submit" class="rounded-lg border border-line px-4 py-2 font-medium" :disabled="sendAway.processing">Send for approval</button>
+                </form>
+            </section>
+
             <section v-if="assignees.length" class="rounded-xl border border-line bg-card p-4">
                 <h2 class="font-semibold">{{ lead.ownerId ? 'Reassign' : 'Assign' }}</h2>
                 <form class="mt-3 space-y-3" novalidate @submit.prevent="submitAssign">

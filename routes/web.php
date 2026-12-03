@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DoctorController;
+use App\Http\Controllers\EventController;
 use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::post('/leads/{lead}/move', [LeadController::class, 'move'])->whereNumber('lead')->name('leads.move');
         Route::post('/leads/{lead}/assign', [LeadController::class, 'assign'])->whereNumber('lead')->name('leads.assign');
         Route::put('/leads/{lead}/profile', [LeadController::class, 'updateProfile'])->whereNumber('lead')->name('leads.profile');
+        Route::post('/leads/{lead}/transfer', [LeadController::class, 'requestTransfer'])->whereNumber('lead')->name('leads.transfer');
+        Route::post('/lead-transfers/{transfer}', [LeadController::class, 'decideTransfer'])->whereNumber('transfer')->name('leads.transfer.decide');
+        Route::post('/leads/{lead}/route', [LeadController::class, 'route'])->whereNumber('lead')->name('leads.route');
     });
 
     // Accounts (docs/SPEC.md section 8.1)
@@ -114,6 +118,19 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
     });
 
     // Changes on their way to SAP (docs/SPEC.md section 6)
+    // Marketing events (section 7.2)
+    Route::get('/events', [EventController::class, 'index'])->name('events.index');
+    Route::get('/events/{event}', [EventController::class, 'show'])->whereNumber('event')->name('events.show');
+    Route::get('/events/lead-file', [EventController::class, 'template'])->name('events.template');
+    Route::get('/events/{event}/uploads/{upload}/rejected', [EventController::class, 'rejected'])->whereNumber(['event', 'upload'])->name('events.rejected');
+    Route::middleware('sales.write')->group(function () {
+        Route::get('/events/new', [EventController::class, 'create'])->name('events.create');
+        Route::post('/events', [EventController::class, 'store'])->name('events.store');
+        Route::get('/events/{event}/edit', [EventController::class, 'edit'])->whereNumber('event')->name('events.edit');
+        Route::put('/events/{event}', [EventController::class, 'update'])->whereNumber('event')->name('events.update');
+        Route::post('/events/{event}/uploads', [EventController::class, 'upload'])->whereNumber('event')->name('events.upload');
+    });
+
     // Forecast for principal POs (section 10)
     Route::get('/forecast', [ForecastController::class, 'index'])->name('forecast.index');
     Route::post('/forecast/status', [ForecastController::class, 'setStatus'])->middleware('sales.write')->name('forecast.status');

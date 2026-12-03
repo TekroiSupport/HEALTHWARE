@@ -22,6 +22,7 @@ const form = useForm({
     cluster_id: '',
     product_interest: '',
     source: '',
+    event_id: '',
     requirement: '',
     remarks: '',
     duplicate_reason: '',
@@ -29,6 +30,14 @@ const form = useForm({
 
 const input = 'w-full rounded-lg border border-line bg-card px-3 py-2';
 const account = computed(() => props.options.accounts.find((a) => a.id === Number(form.account_id)));
+
+// an event suggests its own kind as the source (Conference, Workshop...), when that is a source
+watch(() => form.event_id, (id) => {
+    const ev = props.options.events.find((e) => e.id === Number(id));
+    if (ev && props.options.sources.some((s) => s.code === ev.type)) {
+        form.source = ev.type;
+    }
+});
 
 // an existing hospital brings its city, PIN and cluster with it
 watch(account, (a) => {
@@ -68,11 +77,12 @@ function chips(list, field) {
             <h2 class="font-semibold">Possible duplicate</h2>
             <ul class="mt-2 space-y-1 text-sm">
                 <li v-for="(d, i) in duplicates" :key="i">
-                    Same mobile or email as <a :href="d.url" class="font-medium text-brand underline">{{ d.name }}</a>
+                    {{ d.kind === 'account' ? 'Same hospital as' : 'Same mobile or email as' }}
+                    <a v-if="d.url" :href="d.url" class="font-medium text-brand underline">{{ d.name }}</a><span v-else class="font-medium">{{ d.name }}</span>
                     <span class="text-muted"> · {{ d.detail }}</span>
                 </li>
             </ul>
-            <Field id="duplicate_reason" label="Not the same person? Say why, then save again" class="mt-3" required>
+            <Field id="duplicate_reason" label="Not the same? Say why, then save again" class="mt-3" required>
                 <input id="duplicate_reason" v-model="form.duplicate_reason" :class="input" maxlength="250" />
             </Field>
         </section>
@@ -171,6 +181,13 @@ function chips(list, field) {
                 </div>
                 <p v-if="form.errors.source" class="mt-1 text-sm text-bad">{{ form.errors.source }}</p>
             </fieldset>
+
+            <Field id="event_id" label="Event" :error="form.errors.event_id" hint="Met at an event? Choose it, so the event shows what it brought.">
+                <select id="event_id" v-model="form.event_id" :class="input">
+                    <option value="">None</option>
+                    <option v-for="e in options.events" :key="e.id" :value="e.id">{{ e.label }}</option>
+                </select>
+            </Field>
 
             <Field id="requirement" label="Current requirement, if any" :error="form.errors.requirement">
                 <textarea id="requirement" v-model="form.requirement" :class="input" rows="2" maxlength="2000" />

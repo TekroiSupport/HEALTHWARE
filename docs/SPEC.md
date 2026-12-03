@@ -213,6 +213,7 @@ The lead source and event are kept on the lead and copied to the opportunity, so
 - Region and Cluster are set from PIN code or city using `pin_cluster_map`. Unresolved rows go to a Sales Ops queue.
 - RM assigns; reassignment in the same region needs a reason; reassignment to another region needs both RMs to approve.
 - Event report: leads assigned, qualified, opportunities, quotations, orders won and lost, value, cost per lead and per order.
+- As built: Marketing, RMs, the NSM and Sales Support manage events; everyone sees them. In a bulk upload a person already known (same mobile or email among CRM leads, doctors and SAP customers and leads, or earlier in the same file) is rejected with the reason; a hospital that clearly matches one account in the same city is linked to it; the file's lead source is chosen once, defaulting to the event's type. The Sales Ops queue (leads in no cluster) is worked by Sales Support, Marketing and the NSM. A cross-region transfer is asked by the RM of the lead's region and approved by the receiving RM, who assigns it to one of their Sales Execs; the NSM assigns anywhere directly.
 
 ### 7.3 Opportunity, stages A to F
 
