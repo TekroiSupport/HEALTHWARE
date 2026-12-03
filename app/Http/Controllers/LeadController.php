@@ -128,9 +128,18 @@ class LeadController extends Controller
 
     public function create(Request $request): Response
     {
+        $options = $this->options($request->user());
+        // "+ Lead" from a Universe row (section 23.2): that hospital, even if it is not in the first 500
+        $from = $request->integer('account_id') ?: null;
+        $account = $from ? Account::query()->visibleTo($request->user())->find($from, ['id', 'name', 'city', 'pin', 'cluster_id']) : null;
+        if ($account !== null && ! collect($options['accounts'])->contains('id', $account->id)) {
+            $options['accounts'] = collect($options['accounts'])->prepend(['id' => $account->id, 'label' => "{$account->name} · {$account->city}", 'city' => $account->city, 'pin' => $account->pin, 'clusterId' => $account->cluster_id]);
+        }
+
         return Inertia::render('Leads/Form', [
-            'options' => $this->options($request->user()),
+            'options' => $options,
             'duplicates' => $request->session()->get('duplicates', []),
+            'accountId' => $account?->id,
         ]);
     }
 

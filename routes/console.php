@@ -23,3 +23,6 @@ Schedule::command('crm:forecast-snapshot')->monthlyOn(1, '00:15')->timezone(conf
 
 // Reports people subscribed to, every morning before the working day (section 16)
 Schedule::command('crm:push-reports')->dailyAt('07:10')->timezone(config('app.timezone'))->withoutOverlapping();
+
+// Universe fit scores, every night: doctors' KOL status and SAP links change outside the profile (section 23.2)
+Schedule::command('crm:fit-scores')->dailyAt('02:20')->timezone(config('app.timezone'))->withoutOverlapping();

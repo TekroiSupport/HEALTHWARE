@@ -6,6 +6,7 @@ import Field from '../../Components/Field.vue';
 const props = defineProps({
     options: { type: Object, required: true },
     duplicates: { type: Array, default: () => [] },
+    accountId: { type: Number, default: null }, // "+ Lead" from the Universe
 });
 
 const form = useForm({
@@ -30,6 +31,9 @@ const form = useForm({
 
 const input = 'w-full rounded-lg border border-line bg-card px-3 py-2';
 const account = computed(() => props.options.accounts.find((a) => a.id === Number(form.account_id)));
+if (props.accountId) {
+    form.account_id = props.accountId;
+}
 
 // an event suggests its own kind as the source (Conference, Workshop...), when that is a source
 watch(() => form.event_id, (id) => {
@@ -47,7 +51,7 @@ watch(account, (a) => {
         form.cluster_id = a.clusterId;
         form.hospital_name = '';
     }
-});
+}, { immediate: true });
 
 function submit() {
     form
