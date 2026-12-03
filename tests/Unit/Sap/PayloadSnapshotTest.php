@@ -6,6 +6,8 @@ use App\Domain\Quotations\QuoteCategory;
 use App\Models\Account;
 use App\Models\Cluster;
 use App\Models\CustomerRequest;
+use App\Models\DealerOrder;
+use App\Models\DealerOrderLine;
 use App\Models\Demo;
 use App\Models\DemoLine;
 use App\Models\DemoUnit;
@@ -15,6 +17,7 @@ use App\Models\QuoteLine;
 use App\Models\QuoteVersion;
 use App\Models\Region;
 use App\Sap\Payloads\CustomerConversionPayload;
+use App\Sap\Payloads\DealerSalesOrderPayload;
 use App\Sap\Payloads\DemoDispatchPayload;
 use App\Sap\Payloads\DemoReturnPayload;
 use App\Sap\Payloads\LeadBusinessPartnerPayload;
@@ -206,5 +209,22 @@ class PayloadSnapshotTest extends TestCase
         $r->setRelation('proforma', $pi);
 
         $this->assertSnapshot('sales_order', SalesOrderPayload::from($r, 'L13581', 9123, 77, 173, '2026-12-03'));
+    }
+
+    public function test_dealer_sales_order(): void
+    {
+        $o = (new DealerOrder)->forceFill([
+            'id' => 31, 'dealer_card_code' => 'C07554', 'opportunity_id' => 42, 'po_number' => 'NEM/HW/2026/77',
+            'po_date' => '2026-11-30', 'deliver_by' => '2026-12-15',
+        ]);
+        $o->setRelation('lines', collect([
+            (new DealerOrderLine)->forceFill(['item_code' => 'HWPL20354', 'quantity' => 2, 'mrp' => 100000, 'msp' => 82000, 'unit_price' => 85000, 'end_user_price' => 95000]),
+            (new DealerOrderLine)->forceFill(['item_code' => 'HWPL20355', 'quantity' => 1, 'mrp' => 60000, 'msp' => 48000, 'unit_price' => 46000, 'end_user_price' => null]),
+        ]));
+
+        $this->assertSnapshot('dealer_sales_order', DealerSalesOrderPayload::from($o, [
+            'dealerState' => 'BR', 'companyState' => 'TS', 'rates' => ['HWPL20354' => 18, 'HWPL20355' => 5], 'warehouse' => 'STK-WH',
+            'salesPerson' => 173, 'approvalId' => 501, 'endUser' => 'C06120', 'endUserPos' => 'PO/2026/HW/039, PO/2026/HW/041',
+        ], '2026-12-03'));
     }
 }

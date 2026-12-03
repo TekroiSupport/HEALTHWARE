@@ -1,0 +1,30 @@
+{
+    "CardCode": "C07554",
+    "DocDate": "2026-12-03",
+    "DocDueDate": "2026-12-15",
+    "TaxDate": "2026-11-30",
+    "NumAtCard": "NEM/HW/2026/77",
+    "SalesPersonCode": 173,
+    "Comments": "Dealer order DO-00031 · dealer PO NEM/HW/2026/77",
+    "U_CRMOPP": "42",
+    "U_DEALERPO": "NEM/HW/2026/77",
+    "U_ENDUSERPO": "PO/2026/HW/039, PO/2026/HW/041",
+    "U_ENDUSER": "C06120",
+    "DocumentLines": [
+        {
+            "ItemCode": "HWPL20354",
+            "Quantity": 2.0,
+            "UnitPrice": 85000.0,
+            "TaxCode": "IGST18",
+            "WarehouseCode": "STK-WH"
+        },
+        {
+            "ItemCode": "HWPL20355",
+            "Quantity": 1.0,
+            "UnitPrice": 46000.0,
+            "TaxCode": "IGST5",
+            "WarehouseCode": "STK-WH",
+            "U_APPROVALID": "501"
+        }
+    ]
+}

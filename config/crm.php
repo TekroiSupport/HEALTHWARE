@@ -51,5 +51,8 @@ return [
 
     // Credit check before a sales order (section 13, step 3, decision D25): HWPL keeps no credit
     // limits in SAP, so an invoice overdue longer than this puts the order on Finance hold.
+    // HWPL's SAP customer group of dealers ("Dealer"): the dealers a dealer order can be for (section 12).
+    'sap_dealer_group' => (int) env('CRM_SAP_DEALER_GROUP', 104),
+
     'credit_hold_overdue_days' => (int) env('CRM_CREDIT_HOLD_OVERDUE_DAYS', 90),
 ];

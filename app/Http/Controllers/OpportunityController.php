@@ -184,6 +184,7 @@ class OpportunityController extends Controller
             'canRequestDemo' => $mayWork && $o->stage->isOpen(),
             'forecast' => ForecastController::forOpportunity($user, $o),
             'order' => $this->orderPanel($o, $mayWork),
+            'dealer' => $o->channel === 'dealer' ? DealerOrderController::forOpportunity($user, $o, $mayWork) : null,
             'opportunity' => [
                 'id' => $o->id,
                 'title' => $o->title,

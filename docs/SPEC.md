@@ -377,6 +377,16 @@ Reports: demos scheduled and done by team member and model; demo-to-order conver
 - **Trace search** by dealer, end user, dealer PO, end-user PO, order, item/part number, serial or installation report shows the full chain `Opportunity → Quotation → Dealer PO → End-user PO → Order → Delivery → Serial → Installation` with both prices.
 - **Dealer portal** (prototype): home, dealer price list (transfer price and MRP), orders and end-user POs, secondary sales, serial traceability, leads to Healthware, service requests, library (price lists and competitor sheets hidden from dealers).
 
+As built (part 2a; serials, installation reports and trace search follow in 2b, the dealer portal in part 3):
+
+- **Dealers** are SAP customers of HWPL's "Dealer" group (`CRM_SAP_DEALER_GROUP`, 104), from the hourly partner sync.
+- **Dealer order** (menu "Dealer orders"; also from a dealer opportunity): the dealer, the dealer's PO with date, file and delivery date, and lines of any principal at the dealer price, with an optional end-user price. The dealer price cannot be above MRP and the end-user price cannot be below it. Raised by a Sales Exec, RM, NSM or Sales Support.
+- **Approval** [D26]: the RM over the person who raised it; the NSM when a line is below MSP or when an RM or the NSM raised it. Nobody approves their own order. The approver approves, returns for correction or rejects, with remarks to return or reject. A returned order is corrected and sent again by the person who raised it. Every step is kept in the order's history.
+- On approval the **credit check** of section 13 applies to the dealer (D25). The **sales order** is queued to the dealer. It carries the dealer PO (customer reference, document date, `U_DEALERPO`), the linked end-user PO numbers (`U_ENDUSERPO`) and, when the order serves one end user with a SAP code, that code (`U_ENDUSER`). Lines are at the dealer price, with GST by the dealer's state and the item's rate. Lines below MSP carry the approval id. An item with no GST rate stops the approval until Sales Support sets it.
+- **End-user PO**: the dealer, the end user and organisation, address, the PO with date and file, and lines at the end-user price; recorded from a dealer opportunity (then it belongs to its account) or on its own.
+- **Links**: each end-user PO line is linked to dealer order lines of the same dealer and item, in any combination. The linked quantity never exceeds the dealer order line or the end-user PO line, and linking is locked so two people cannot exceed it at once. Links can be made before approval, so the sales order carries them, and after, for a dealer's stock order. A rejected order cannot be linked. A link whose sales order is in SAP stays.
+- **Stage F of a dealer opportunity**: the end user's PO, a dealer order linked to it, and that order's SAP sales order number.
+
 ## 13. Order to cash (in SAP)
 
 1. Customer PO uploaded. PO value must match the approved PI within a tolerance [setting]. Robotic: 10% advance also required.
@@ -491,6 +501,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | D23 | Where MSP lives (no item field; the per-principal MSP price lists are empty) | HWPL fills the existing MSP price lists; the CRM reads MSP from them | Sales Support |
 | D24 | GST rate of a quotation line (not on SAP items; 91 items appear at two rates) | a rate per item in the CRM, seeded from the rate SAP used most (`crm:seed-gst-rates`), corrected by Sales Support; IGST or CGST + SGST by the customer's state (Telangana = CGST + SGST) | Sales Support / Finance |
 | D25 | Credit check before an order (SAP has no credit limits for any customer) | an open invoice more than 90 days past due puts the order on Finance hold (`CRM_CREDIT_HOLD_OVERDUE_DAYS`); Finance releases or rejects with remarks | Finance |
+| D26 | Who approves a dealer order | the RM over the person who raised it; the NSM when a line is below MSP or an RM or the NSM raised it | NSM |
 
 ## 19. SAP-side prerequisites
 
