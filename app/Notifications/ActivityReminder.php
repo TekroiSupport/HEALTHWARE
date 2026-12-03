@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Activity;
+use App\Notifications\Channels\MessagingChannel;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -17,7 +18,7 @@ class ActivityReminder extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return ['database', MessagingChannel::class];
     }
 
     /**

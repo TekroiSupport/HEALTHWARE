@@ -18,7 +18,7 @@ Clickable prototype for flow review: https://sivapolu.github.io/hwpl-crm-prototy
 
 ## Status
 
-Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders and Admin. Still to come: the Clinical Apps desk, Phase 9 (WhatsApp and AI) and the automatic deploy.
+Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders, Admin, the Clinical Apps desk, and messaging (email and WhatsApp, Phase 9). Still to come: the rest of Phase 9 (AI drafts and summaries, Ask TEKAI, the daily digest, nightly reconciliation) and the automatic deploy.
 
 ## Run it locally
 
@@ -59,7 +59,7 @@ php artisan queue:restart
 
 ### Once, on the first deploy
 
-1. `.env` from `.env.example`: database, SAP (SQL read and Service Layer), SMS, mail. Then `php artisan key:generate`.
+1. `.env` from `.env.example`: database, SAP (SQL read and Service Layer), SMS, mail, WhatsApp. Then `php artisan key:generate`.
 2. Two services:
    - `php artisan queue:work`: posts to SAP and sends notifications;
    - `php artisan schedule:work` (or `schedule:run` every minute): SAP syncs, reminders, escalations, the forecast freeze, report push, fit scores and tender reminders.
@@ -72,7 +72,11 @@ php artisan queue:restart
    - picklists.
 
    In Universe: Fit rules → "Start from the suggested rule" for each principal.
-7. Optional data loads: demo units (`crm:import-demo-units`) and bought hospital lists (`crm:import-universe`), each first without `--apply` to check the file.
+7. WhatsApp, once HWPL's WhatsApp Business account is ready [D14]:
+   - set `WHATSAPP_DRIVER=cloud` and the account's values in `.env`;
+   - point the account's webhook at `https://<crm address>/webhooks/whatsapp`, with the same verify token, subscribed to message statuses;
+   - have each template approved in WhatsApp Business (the staff notification is `crm_staff_notification`), then approve it in Admin → Messages and use "Send me a test".
+8. Optional data loads: demo units (`crm:import-demo-units`) and bought hospital lists (`crm:import-universe`), each first without `--apply` to check the file.
 
 ## Dropdown values and territory
 

@@ -18,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // signed by the WhatsApp provider instead (docs/SPEC.md section 17)
+        $middleware->validateCsrfTokens(except: ['webhooks/*']);
         $middleware->web(append: [
             HandleInertiaRequests::class,
         ]);

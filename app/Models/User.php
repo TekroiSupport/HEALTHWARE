@@ -21,7 +21,7 @@ use Illuminate\Notifications\Notifiable;
  */
 #[Fillable([
     'name', 'email', 'password', 'role', 'approver_roles', 'manager_id', 'mobile',
-    'sap_slp_code', 'dealer_card_code', 'company', 'active',
+    'sap_slp_code', 'dealer_card_code', 'company', 'active', 'notify_email', 'notify_whatsapp',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -40,6 +40,8 @@ class User extends Authenticatable
             'role' => Role::class,
             'approver_roles' => 'array',
             'active' => 'boolean',
+            'notify_email' => 'boolean',
+            'notify_whatsapp' => 'boolean',
             'last_login_at' => 'datetime',
         ];
     }

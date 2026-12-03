@@ -5,6 +5,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminMastersController;
+use App\Http\Controllers\AdminMessagesController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\DealerLoginController;
 use App\Http\Controllers\Auth\LoginController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\MyNotificationsController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotYetPostedController;
 use App\Http\Controllers\OpportunityController;
@@ -33,6 +35,7 @@ use App\Http\Controllers\TodayController;
 use App\Http\Controllers\ToumaiController;
 use App\Http\Controllers\UniverseController;
 use App\Http\Controllers\VisitPlanController;
+use App\Http\Controllers\Webhooks\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -55,6 +58,10 @@ Route::middleware('auth')->group(function () {
 // A Library item shared with a doctor (section 23.6): no sign-in, until the link expires
 Route::get('/s/{token}', [LibraryController::class, 'shared'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:30,1')->name('library.shared');
 
+// WhatsApp Business delivery statuses [decision D14] (docs/SPEC.md section 17): checked by signature, not by sign-in
+Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->middleware('throttle:30,1')->name('webhooks.whatsapp.verify');
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:600,1')->name('webhooks.whatsapp');
+
 // The app: password and SMS code both passed
 Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/', [HomeController::class, 'index'])->name('home.index');
@@ -69,6 +76,8 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::post('/activities/{activity}/cancel', [ActivityController::class, 'cancel'])->whereNumber('activity')->name('activities.cancel');
     });
     Route::get('/notifications/{id}', [NotificationController::class, 'open'])->name('notifications.open');
+    Route::get('/my-notifications', [MyNotificationsController::class, 'show'])->name('my-notifications.show');
+    Route::put('/my-notifications', [MyNotificationsController::class, 'update'])->name('my-notifications.update');
 
     // The field app's Today and Sync, offline (section 14)
     Route::get('/today', [TodayController::class, 'index'])->name('today.index');
@@ -93,6 +102,11 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::put('/catalog/{item}', [AdminMastersController::class, 'updateItem'])->where('item', '[A-Za-z0-9\-_.\/]{1,50}')->name('admin.catalog.update');
         Route::get('/settings', [AdminMastersController::class, 'settings'])->name('admin.settings');
         Route::put('/settings/{key}', [AdminMastersController::class, 'saveSetting'])->where('key', '[a-z_]{1,60}')->name('admin.settings.save');
+        Route::get('/messages', [AdminMessagesController::class, 'index'])->name('admin.messages');
+        Route::post('/messages/templates', [AdminMessagesController::class, 'store'])->name('admin.messages.store');
+        Route::put('/messages/templates/{template}', [AdminMessagesController::class, 'update'])->whereNumber('template')->name('admin.messages.update');
+        Route::put('/messages/templates/{template}/approval', [AdminMessagesController::class, 'approve'])->whereNumber('template')->name('admin.messages.approve');
+        Route::post('/messages/templates/{template}/test', [AdminMessagesController::class, 'test'])->whereNumber('template')->name('admin.messages.test');
     });
 
     // My clinical desk and Clinical visit plans (section 23.7)
