@@ -3,6 +3,7 @@
 use App\Domain\Identity\Navigation;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\DealerLoginController;
 use App\Http\Controllers\Auth\LoginController;
@@ -72,6 +73,18 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/today/pack', [TodayController::class, 'pack'])->name('today.pack');
     Route::get('/today/sync', [TodayController::class, 'syncScreen'])->name('today.sync');
     Route::post('/today/sync', [TodayController::class, 'sync'])->middleware(['sales.write', 'throttle:120,1'])->name('today.push');
+
+    // Admin (section 23.8): Admin only; every change is audited
+    Route::middleware('admin')->prefix('admin')->group(function () {
+        Route::get('/', [AdminController::class, 'users'])->name('admin.index');
+        Route::post('/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
+        Route::put('/users/{user}', [AdminController::class, 'updateUser'])->whereNumber('user')->name('admin.users.update');
+        Route::post('/users/{user}/password', [AdminController::class, 'resetPassword'])->whereNumber('user')->name('admin.users.password');
+        Route::get('/picklists', [AdminController::class, 'picklists'])->name('admin.picklists');
+        Route::post('/picklists', [AdminController::class, 'addValue'])->name('admin.picklists.add');
+        Route::put('/picklists/{lookup}', [AdminController::class, 'updateValue'])->whereNumber('lookup')->name('admin.picklists.update');
+        Route::get('/audit', [AdminController::class, 'audit'])->name('admin.audit');
+    });
 
     // Tenders (section 23.4)
     Route::get('/tenders', [TenderController::class, 'index'])->name('tenders.index');

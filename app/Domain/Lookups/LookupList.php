@@ -51,6 +51,36 @@ enum LookupList: string
     public const OTHER = 'OTHER';
 
     /**
+     * Lists whose values the CRM's own rules are written against (stages, categories, the
+     * Library's types): Admin renames their labels but adds or retires nothing.
+     */
+    public function fixed(): bool
+    {
+        return in_array($this, [self::LeadStatus, self::QualificationStatus, self::QuoteCategory, self::ForecastStatus, self::LibraryType], true);
+    }
+
+    /**
+     * Values the code relies on in an otherwise open list: they cannot be retired.
+     *
+     * @return list<string>
+     */
+    public function lockedCodes(): array
+    {
+        return match ($this) {
+            self::ActivityType => ['CALL', 'SITE_VISIT', 'DEMO', 'FOLLOW_UP'],
+            self::NextAction => ['NONE', 'CALL', 'VISIT', 'DEMO'],
+            self::LeadSource => ['DEALER'],
+            default => $this->fixed() ? array_keys($this->defaults()) : [],
+        };
+    }
+
+    /** The list's name on the Admin screen: "Activity type", "Tender portal". */
+    public function title(): string
+    {
+        return ucfirst(str_replace('_', ' ', $this->value));
+    }
+
+    /**
      * Starting values as [code => label]. Empty for lists HWPL has not defined yet.
      *
      * @return array<string, string>

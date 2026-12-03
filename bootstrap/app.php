@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureDealer;
 use App\Http\Middleware\EnsureTwoFactorPassed;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'sales.write' => RejectAdminOnSalesWrite::class,
             'portal' => KeepDealersInPortal::class,
             'dealer' => EnsureDealer::class,
+            'admin' => EnsureAdmin::class,
         ]);
         $middleware->redirectUsersTo(fn () => route('home.index'));
     })
