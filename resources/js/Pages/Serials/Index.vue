@@ -32,8 +32,8 @@ const price = (v) => (v === null || v === undefined ? '—' : money(v));
             <h2 v-else class="font-semibold">{{ c.title }}</h2>
         </div>
         <ol v-if="c.kind !== 'sap'" class="flex flex-wrap gap-x-2 gap-y-1 px-4 py-3 text-sm" aria-label="Chain">
-            <li><span class="text-muted">Opportunity</span> <Link v-if="c.opportunity" :href="`/opportunities/${c.opportunity.id}`" class="text-brand underline">{{ c.opportunity.title }}</Link><span v-else>—</span></li>
-            <li>→ <span class="text-muted">Quotation</span> <Link v-if="c.quotation" :href="`/quotations/${c.quotation.id}`" class="text-brand underline">{{ c.quotation.label }}</Link><span v-else>—</span></li>
+            <li v-if="c.opportunity || c.kind === 'direct'"><span class="text-muted">Opportunity</span> <Link v-if="c.opportunity" :href="`/opportunities/${c.opportunity.id}`" class="text-brand underline">{{ c.opportunity.title }}</Link><span v-else>—</span></li>
+            <li v-if="c.quotation || c.opportunity">→ <span class="text-muted">Quotation</span> <Link v-if="c.quotation" :href="`/quotations/${c.quotation.id}`" class="text-brand underline">{{ c.quotation.label }}</Link><span v-else>—</span></li>
             <li v-if="c.kind === 'dealer'">→ <span class="text-muted">Dealer PO</span> {{ c.dealerPo }}</li>
             <li v-if="c.kind === 'dealer'">→ <span class="text-muted">End-user PO</span>{{ ' ' }}
                 <template v-if="c.endUserPos.length"><template v-for="(p, j) in c.endUserPos" :key="p.id">{{ j ? ', ' : '' }}<Link :href="`/end-user-pos/${p.id}`" class="text-brand underline">{{ p.poNumber }}</Link> ({{ p.organisation }})</template></template>

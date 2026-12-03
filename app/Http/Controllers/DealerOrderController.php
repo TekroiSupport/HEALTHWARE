@@ -15,6 +15,7 @@ use App\Models\Opportunity;
 use App\Models\SapItem;
 use App\Models\User;
 use App\Services\DealerOrders;
+use App\Services\DealerPrices;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,8 +30,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class DealerOrderController extends Controller
 {
-    /** Roles that raise dealer orders and end-user POs for a dealer. */
-    private const RAISERS = [Role::Exec, Role::Rm, Role::Nsm, Role::Support];
+    /** Roles that raise dealer orders and end-user POs: Healthware for a dealer, or the dealer itself in the portal. */
+    private const RAISERS = [Role::Exec, Role::Rm, Role::Nsm, Role::Support, Role::Dealer];
 
     public function __construct(private readonly DealerOrders $dealerOrders) {}
 
@@ -55,6 +56,7 @@ class DealerOrderController extends Controller
                 'linked' => $this->linkedShare($p),
             ])->values(),
             'canRaise' => $this->mayRaise($user),
+            'portal' => $user->role === Role::Dealer,
         ]);
     }
 
@@ -69,6 +71,7 @@ class DealerOrderController extends Controller
             'opportunity' => $opportunity ? ['id' => $opportunity->id, 'title' => $opportunity->title] : null,
             'dealers' => $this->dealerOptions($user),
             'seesMsp' => $user->role->seesMsp(),
+            'ownPrices' => $user->role === Role::Dealer,
         ]);
     }
 
@@ -99,7 +102,8 @@ class DealerOrderController extends Controller
                 'overdue' => $o->overdue ?? [],
                 'overdueDays' => (int) config('crm.credit_hold_overdue_days'),
                 'endUserPos' => $o->end_user_pos,
-                'opportunity' => $o->opportunity ? ['id' => $o->opportunity->id, 'title' => $o->opportunity->title] : null,
+                // a dealer does not see Healthware's opportunities
+                'opportunity' => $o->opportunity && $user->role !== Role::Dealer ? ['id' => $o->opportunity->id, 'title' => $o->opportunity->title] : null,
                 'postingError' => $o->job?->status?->value === 'failed' ? $o->job->error : null,
                 'lines' => $o->lines->map(fn (DealerOrderLine $l) => [
                     'id' => $l->id, 'itemCode' => $l->item_code, 'name' => $l->name, 'partNumber' => $l->part_number,
@@ -137,6 +141,7 @@ class DealerOrderController extends Controller
             'opportunity' => $o->opportunity ? ['id' => $o->opportunity->id, 'title' => $o->opportunity->title] : null,
             'dealers' => [],
             'seesMsp' => $user->role->seesMsp(),
+            'ownPrices' => $user->role === Role::Dealer,
         ]);
     }
 
@@ -184,13 +189,23 @@ class DealerOrderController extends Controller
     public function items(Request $request): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
-        $seesMsp = $request->user()->role->seesMsp();
-
-        return response()->json(SapItem::where('company', $request->user()->company)->where('active', true)
+        $user = $request->user();
+        $seesMsp = $user->role->seesMsp();
+        $items = SapItem::where('company', $user->company)->where('active', true)
             ->when($q !== '', fn ($b) => $b->where(fn ($b) => $b->where('name', 'like', "%{$q}%")->orWhere('item_code', 'like', "%{$q}%")->orWhere('part_number', 'like', "%{$q}%")))
-            ->orderBy('name')->limit(25)->get()
-            ->map(fn (SapItem $i) => ['itemCode' => $i->item_code, 'name' => $i->name, 'partNumber' => $i->part_number, 'mrp' => (float) $i->mrp,
-                'msp' => $seesMsp && $i->msp !== null ? (float) $i->msp : null]));
+            ->orderBy('name')->limit(25)->get();
+        $dealerPrices = [];
+        if ($user->role === Role::Dealer) {
+            try {
+                $dealerPrices = app(DealerPrices::class)->prices((string) $user->dealer_card_code, $items->pluck('item_code')->all());
+            } catch (\Throwable) {
+                $dealerPrices = [];
+            }
+        }
+
+        return response()->json($items->map(fn (SapItem $i) => ['itemCode' => $i->item_code, 'name' => $i->name, 'partNumber' => $i->part_number, 'mrp' => (float) $i->mrp,
+            'msp' => $seesMsp && $i->msp !== null ? (float) $i->msp : null,
+            'dealerPrice' => $user->role === Role::Dealer ? ($dealerPrices[$i->item_code] ?? null) : null]));
     }
 
     public function createPo(Request $request): Response
@@ -211,7 +226,7 @@ class DealerOrderController extends Controller
         $user = $request->user();
         abort_unless($this->mayRaise($user), 403);
         $data = $request->validate([
-            'dealer_card_code' => ['required', 'string', 'max:15'],
+            'dealer_card_code' => [$user->role === Role::Dealer ? 'nullable' : 'required', 'string', 'max:15'],
             'opportunity_id' => ['nullable', 'integer'],
             'end_user' => ['required', 'string', 'max:120'],
             'organisation' => ['required', 'string', 'max:150'],
@@ -245,7 +260,7 @@ class DealerOrderController extends Controller
                 'id' => $p->id, 'ref' => $p->reference(), 'dealer' => $p->dealer_name, 'endUser' => $p->end_user, 'organisation' => $p->organisation,
                 'address' => $p->address, 'poNumber' => $p->po_number, 'poDate' => $p->po_date->format('d M Y'), 'fileName' => $p->po_file_name,
                 'total' => (float) $p->total, 'by' => $p->owner->name, 'at' => $p->created_at->format('d M Y'),
-                'opportunity' => $p->opportunity ? ['id' => $p->opportunity->id, 'title' => $p->opportunity->title] : null,
+                'opportunity' => $p->opportunity && $user->role !== Role::Dealer ? ['id' => $p->opportunity->id, 'title' => $p->opportunity->title] : null,
                 'lines' => $p->lines->map(fn (EndUserPoLine $l) => [
                     'id' => $l->id, 'itemCode' => $l->item_code, 'name' => $l->name, 'quantity' => (float) $l->quantity, 'price' => (float) $l->unit_price,
                     'unlinked' => DealerLinks::remaining((float) $l->quantity, (float) $l->links->sum('quantity')),
@@ -343,7 +358,8 @@ class DealerOrderController extends Controller
      */
     private function dealerOptions(User $user): array
     {
-        return $this->dealerOrders->dealers($user->company)->map(fn ($d) => ['code' => $d->card_code, 'label' => $d->name.($d->city ? " · {$d->city}" : '')])->values()->all();
+        return $this->dealerOrders->dealers($user->company)
+            ->when($user->role === Role::Dealer, fn ($c) => $c->where('card_code', $user->dealer_card_code))->map(fn ($d) => ['code' => $d->card_code, 'label' => $d->name.($d->city ? " · {$d->city}" : '')])->values()->all();
     }
 
     /**
@@ -352,7 +368,7 @@ class DealerOrderController extends Controller
     private function validated(Request $request, bool $new): array
     {
         return $request->validate([
-            ...($new ? ['dealer_card_code' => ['required', 'string', 'max:15'], 'opportunity_id' => ['nullable', 'integer']] : []),
+            ...($new ? ['dealer_card_code' => [$request->user()->role === Role::Dealer ? 'nullable' : 'required', 'string', 'max:15'], 'opportunity_id' => ['nullable', 'integer']] : []),
             'po_number' => ['required', 'string', 'max:60'],
             'po_date' => ['required', 'date', 'before_or_equal:today'],
             'deliver_by' => ['required', 'date', 'after_or_equal:today'],
@@ -360,7 +376,8 @@ class DealerOrderController extends Controller
             'lines' => ['required', 'array', 'min:1', 'max:50'],
             'lines.*.item_code' => ['required', 'string', 'max:50'],
             'lines.*.quantity' => ['required', 'numeric', 'max:100000'],
-            'lines.*.unit_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            // a dealer's price comes from its SAP price list, never from the form
+            'lines.*.unit_price' => [$request->user()->role === Role::Dealer ? 'nullable' : 'required', 'numeric', 'min:0', 'max:9999999999'],
             'lines.*.end_user_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
         ], [], ['po_file' => 'dealer PO file', 'dealer_card_code' => 'dealer', 'deliver_by' => 'delivery date']);
     }

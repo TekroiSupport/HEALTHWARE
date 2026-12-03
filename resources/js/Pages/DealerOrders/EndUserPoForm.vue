@@ -10,7 +10,7 @@ const props = defineProps({
     dealers: { type: Array, required: true },
 });
 const form = useForm({
-    dealer_card_code: '',
+    dealer_card_code: props.dealers.length === 1 ? props.dealers[0].code : '',
     opportunity_id: props.opportunity?.id ?? null,
     end_user: props.opportunity?.contact ?? '',
     organisation: props.opportunity?.organisation ?? '',
@@ -38,7 +38,7 @@ const submit = () =>
 
     <form class="mt-6 max-w-4xl space-y-6" novalidate @submit.prevent="submit">
         <section class="grid gap-4 rounded-xl border border-line bg-card p-4 sm:grid-cols-2">
-            <Field id="dealer_card_code" label="Dealer" :error="form.errors.dealer_card_code" required class="sm:col-span-2">
+            <Field v-if="dealers.length !== 1" id="dealer_card_code" label="Dealer" :error="form.errors.dealer_card_code" required class="sm:col-span-2">
                 <select id="dealer_card_code" v-model="form.dealer_card_code" :class="input">
                     <option value="" disabled>Choose…</option>
                     <option v-for="d in dealers" :key="d.code" :value="d.code">{{ d.label }}</option>

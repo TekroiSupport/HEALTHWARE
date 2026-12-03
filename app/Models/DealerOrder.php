@@ -79,7 +79,7 @@ class DealerOrder extends Model
 
     /**
      * Dealer orders the user may see: raised within their scope; national roles see all
-     * of their company's (section 3.2). Dealers see none here until their portal (section 12).
+     * of their company's (section 3.2). A dealer sees its own in the portal (section 12).
      *
      * @param  Builder<DealerOrder>  $query
      */
@@ -87,7 +87,8 @@ class DealerOrder extends Model
     {
         $query->where('dealer_orders.company', $user->company);
         if ($user->role === Role::Dealer) {
-            $query->whereRaw('1 = 0');
+            // a dealer sees its own, whoever raised them (section 12)
+            $query->where('dealer_orders.dealer_card_code', $user->dealer_card_code ?? '');
 
             return;
         }

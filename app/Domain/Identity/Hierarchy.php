@@ -48,13 +48,14 @@ final class Hierarchy
     /**
      * Why the user cannot report to the proposed manager, or null when they can.
      *
-     * Sales Execs and Clinical Apps report to an RM, RMs report to the NSM, the NSM
+     * Sales Execs, Clinical Apps and dealers report to an RM, RMs report to the NSM, the NSM
      * reports to nobody in the CRM. Other roles may have any manager or none.
      */
     public static function managerProblem(int $userId, Role $role, ?int $managerId, ?Role $managerRole, self $current): ?string
     {
         $required = match ($role) {
-            Role::Exec, Role::ClinicalApps => Role::Rm,
+            // a dealer reports to the Healthware RM who looks after it, who approves its orders (section 12)
+            Role::Exec, Role::ClinicalApps, Role::Dealer => Role::Rm,
             Role::Rm => Role::Nsm,
             default => null,
         };

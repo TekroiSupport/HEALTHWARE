@@ -4,9 +4,11 @@ use App\Domain\Identity\Navigation;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ApprovalController;
+use App\Http\Controllers\Auth\DealerLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\DealerOrderController;
+use App\Http\Controllers\DealerPortalController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\EventController;
@@ -28,6 +30,9 @@ use Inertia\Inertia;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+    // dealers: separate sign-in, code to the registered mobile (section 3.4)
+    Route::get('/dealer/login', [DealerLoginController::class, 'create'])->name('dealer.login');
+    Route::post('/dealer/login', [DealerLoginController::class, 'store'])->name('dealer.login.store');
 });
 
 Route::middleware('auth')->group(function () {
@@ -38,7 +43,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // The app: password and SMS code both passed
-Route::middleware(['auth', 'two-factor'])->group(function () {
+Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/', fn (Request $request) => Inertia::render('Home', [
         'notifications' => $request->user()->unreadNotifications()->latest()->limit(20)->get()
             ->map(fn ($n) => ['id' => $n->id, 'title' => $n->data['title'] ?? '', 'body' => $n->data['body'] ?? '', 'at' => $n->created_at->diffForHumans()]),
@@ -153,6 +158,13 @@ Route::middleware(['auth', 'two-factor'])->group(function () {
         Route::post('/end-user-pos', [DealerOrderController::class, 'storePo'])->name('dealer-orders.po-store');
         Route::post('/end-user-pos/{po}/lines/{line}/link', [DealerOrderController::class, 'link'])->whereNumber(['po', 'line'])->name('dealer-orders.link');
         Route::delete('/dealer-order-links/{link}', [DealerOrderController::class, 'unlink'])->whereNumber('link')->name('dealer-orders.unlink');
+    });
+
+    // Dealer portal (section 12): a dealer reaches only these and its own orders (KeepDealersInPortal)
+    Route::middleware('dealer')->group(function () {
+        Route::get('/dealer', [DealerPortalController::class, 'home'])->name('dealer-home.index');
+        Route::get('/dealer/prices', [DealerPortalController::class, 'prices'])->name('price-list.index');
+        Route::get('/dealer/orders', [DealerOrderController::class, 'index'])->name('dealer-pos.index');
     });
 
     // Serial traceability and installations (section 12)

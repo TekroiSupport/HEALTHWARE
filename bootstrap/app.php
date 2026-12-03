@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsureDealer;
 use App\Http\Middleware\EnsureTwoFactorPassed;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepDealersInPortal;
 use App\Http\Middleware\RejectAdminOnSalesWrite;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -21,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'two-factor' => EnsureTwoFactorPassed::class,
             'sales.write' => RejectAdminOnSalesWrite::class,
+            'portal' => KeepDealersInPortal::class,
+            'dealer' => EnsureDealer::class,
         ]);
         $middleware->redirectUsersTo(fn () => route('home.index'));
     })

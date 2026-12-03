@@ -110,6 +110,7 @@ Every lead, account and BP carries **both a Region and a Cluster** (v3 requireme
 - Staff: email + password, then a 6-digit code sent by SMS to the registered mobile (decided 3 Dec 2026, replacing the authenticator app). The code is valid for 5 minutes and works once; 5 wrong entries need a new code; a new code can be sent after 30 seconds, at most 5 an hour; only a hash of the code is stored. Session timeout 12 hours on web, 30 days on a registered phone with app lock.
 - SMS goes through a pluggable provider (`SMS_DRIVER`). Until HWPL chooses one [decision D19], codes are written to the server log, which must not be used in production.
 - Dealers: separate sign-in, OTP to the registered mobile.
+  As built: `/dealer/login` takes the registered mobile and sends the same 6-digit code, with the staff code rules. Staff sign-in refuses dealer users and dealer sign-in refuses staff. A dealer user is created with `crm:create-user … DEALER … --dealer=<SAP dealer code> --manager=<RM>`. It reports to the Healthware RM who looks after the dealer, and that RM approves its orders.
 - `ADMIN` is blocked (HTTP 403, before validation) on every endpoint that creates or changes a sales record: lead, account, opportunity, quotation, approval decision, demo, activity, order. Admin may change masters and settings, and re-post failed queue jobs.
 
 ## 4. Masters
@@ -398,6 +399,14 @@ As built (part 2b):
   - for a dealer sale, the end user as the card's direct customer (SAP fills in the buyer, which for a dealer sale is the dealer), when the end user is a SAP business partner.
 - **Trace search** (menu "Serial traceability") finds orders by dealer, end user or organisation, dealer PO, end-user PO, order (DO- reference or SAP order number), item or part number, serial (in SAP) or installation report (IR- reference). Each result shows the chain Opportunity → Quotation → Dealer PO → End-user PO → Order, then each unit with its delivery, end user, dealer price, end-user price and installation. Results are limited to the user's scope. A serial that came on no CRM order is shown to national roles only.
 
+As built (part 3a, the dealer portal; secondary sales, leads to Healthware and service requests follow in 3b; library with the Library module):
+
+- **Kept in the portal.** A dealer user reaches only the portal's screens and its own orders. Every other screen of the CRM is refused (HTTP 403), not merely shown empty. Home takes a dealer to the portal.
+- **Dealer home**: counts of its orders (waiting for approval, returned, on credit hold, ordered), recent orders with their status and SAP order number, and quick actions. It also shows its account with Healthware read live from SAP: outstanding, overdue and open invoices with days overdue.
+- **Price list**: MRP and the dealer's own price, read from its SAP price list only when that list is one HWPL names as a dealer price list [D27]. MSP, cost and every other list never reach a dealer.
+- **Orders & end-user POs**: the dealer order and end-user PO screens of part 2a, limited to the dealer. A dealer's order is always for itself, priced from its SAP dealer price list; it cannot type a price, and an item with no dealer price cannot be ordered. It is approved by its RM. A dealer records its end users' POs and links them to its orders.
+- **Serial traceability**: its own orders only. It gives delivered serials to its end users but does not record installations, and it never sees Healthware's opportunity or quotation behind an order.
+
 ## 13. Order to cash (in SAP)
 
 1. Customer PO uploaded. PO value must match the approved PI within a tolerance [setting]. Robotic: 10% advance also required.
@@ -513,6 +522,7 @@ Access: **I** = own data, **T** = RM's team, **N** = NSM sees all, by manager, d
 | D24 | GST rate of a quotation line (not on SAP items; 91 items appear at two rates) | a rate per item in the CRM, seeded from the rate SAP used most (`crm:seed-gst-rates`), corrected by Sales Support; IGST or CGST + SGST by the customer's state (Telangana = CGST + SGST) | Sales Support / Finance |
 | D25 | Credit check before an order (SAP has no credit limits for any customer) | an open invoice more than 90 days past due puts the order on Finance hold (`CRM_CREDIT_HOLD_OVERDUE_DAYS`); Finance releases or rejects with remarks | Finance |
 | D26 | Who approves a dealer order | the RM over the person who raised it; the NSM when a line is below MSP or an RM or the NSM raised it | NSM |
+| D27 | Dealer prices in the portal (SAP has no clear dealer list: most dealers are on "GI Equipment Buying Price", HWPL's own buying price, and on "RW Dealer PL" the dealer price is above the "GI Equipment MRP" list for the items priced on both) | only SAP price lists named in `CRM_DEALER_PRICE_LISTS` (default "RW Dealer PL"); a dealer on any other list sees no price and cannot order until HWPL sets one | Sales Support / Finance |
 
 ## 19. SAP-side prerequisites
 

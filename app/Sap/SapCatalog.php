@@ -210,6 +210,21 @@ class SapCatalog
         return $r === null ? null : ['type' => (string) $r->CardType, 'bill' => self::blank($r->BillToDef), 'ship' => self::blank($r->ShipToDef)];
     }
 
+    /**
+     * The price list a business partner is on in SAP.
+     *
+     * @return array{number: int, name: string}|null
+     */
+    public function partnerPriceList(string $cardCode): ?array
+    {
+        $r = DB::connection('sap')->selectOne(
+            'SELECT TOP 1 P.ListNum, P.ListName FROM OCRD C WITH (NOLOCK) JOIN OPLN P WITH (NOLOCK) ON P.ListNum = C.ListNum WHERE C.CardCode = ?',
+            [$cardCode],
+        );
+
+        return $r === null ? null : ['number' => (int) $r->ListNum, 'name' => trim((string) $r->ListName)];
+    }
+
     private static function blank(mixed $v): ?string
     {
         $v = $v === null ? '' : trim((string) $v);
