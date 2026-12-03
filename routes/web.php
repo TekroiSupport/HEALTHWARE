@@ -17,6 +17,7 @@ use App\Http\Controllers\DealerRequestController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
@@ -77,6 +78,13 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     });
     Route::get('/notifications/{id}', [NotificationController::class, 'open'])->name('notifications.open');
     Route::get('/my-notifications', [MyNotificationsController::class, 'show'])->name('my-notifications.show');
+
+    // Follow-up drafts (docs/SPEC.md section 14)
+    Route::get('/follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/follow-ups/{draft}/send', [FollowUpController::class, 'send'])->whereNumber('draft')->name('follow-ups.send');
+        Route::post('/follow-ups/{draft}/dismiss', [FollowUpController::class, 'dismiss'])->whereNumber('draft')->name('follow-ups.dismiss');
+    });
     Route::put('/my-notifications', [MyNotificationsController::class, 'update'])->name('my-notifications.update');
 
     // The field app's Today and Sync, offline (section 14)

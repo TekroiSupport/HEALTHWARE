@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Domain\Activities\ActivityRules;
+use App\Domain\FollowUps\FollowUpRules;
 use App\Domain\Identity\MobileNumber;
 use App\Domain\Lookups\LookupList;
 use App\Domain\Opportunities\Stage;
@@ -13,6 +14,7 @@ use App\Http\Controllers\ActivityController;
 use App\Models\Account;
 use App\Models\Activity;
 use App\Models\Doctor;
+use App\Models\FollowUpDraft;
 use App\Models\Lookup;
 use App\Models\Opportunity;
 use App\Models\QuoteVersion;
@@ -76,7 +78,7 @@ final class FieldPack
     private function waiting(User $user): array
     {
         if (! $user->role->maySell()) {
-            return ['quotes' => 0, 'plans' => []];
+            return ['quotes' => 0, 'plans' => [], 'followUps' => 0];
         }
         $approvals = app(QuoteApprovals::class);
         $quotes = QuoteVersion::query()->visibleTo($user)->where('status', QuoteWorkflow::PENDING)->with('opportunity:id,owner_id')
@@ -99,7 +101,10 @@ final class FieldPack
                     ->values()->all(),
             ])->values()->all();
 
-        return ['quotes' => $quotes, 'plans' => $plans];
+        // follow-ups drafted for this person (section 14)
+        $followUps = FollowUpDraft::where('owner_id', $user->id)->where('status', FollowUpRules::PENDING)->count();
+
+        return ['quotes' => $quotes, 'plans' => $plans, 'followUps' => $followUps];
     }
 
     /**

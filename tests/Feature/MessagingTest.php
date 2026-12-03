@@ -186,7 +186,7 @@ class MessagingTest extends TestCase
         $this->assertSame(['Quotation [quote]', 'Dear [doctor], quotation [quote] is attached.', 'sent'], [$test->subject, $test->body, $test->status]);
 
         $this->as($this->admin)->get('/admin/messages?channel=email')->assertInertia(fn (Assert $p) => $p->component('Admin/Messages')->where('tab', 'messages')
-            ->where('driver', 'log')->has('templates', 3)->has('log', 1)->where('log.0.to', 'Sys Admin')->where('log.0.statusLabel', 'Sent')
+            ->where('driver', 'log')->has('templates', 5)->has('log', 1)->where('log.0.to', 'Sys Admin')->where('log.0.statusLabel', 'Sent')
             ->where('counts', ['sent' => 1, 'failed' => 0, 'queued' => 0]));
         $this->as($this->admin)->get('/admin/messages?channel=whatsapp')->assertInertia(fn (Assert $p) => $p->has('log', 0));
         $this->as($this->admin)->get('/admin/messages?q=nobody')->assertInertia(fn (Assert $p) => $p->has('log', 0));

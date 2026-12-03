@@ -33,6 +33,10 @@ final class SettingsCatalog
             'training_refresher_months' => ['label' => 'Training refresher due after', 'note' => 'months', 'type' => 'int', 'min' => 1, 'max' => 60],
             'post_install_visit_days' => ['label' => 'Post-installation visits owed at', 'note' => 'days after installation, separated by commas', 'type' => 'int_list', 'min' => 1, 'max' => 730],
             'library_share_days' => ['label' => 'Library links shared with doctors work for', 'note' => 'days', 'type' => 'int', 'min' => 1, 'max' => 90],
+            'follow_up_days_lead' => ['label' => 'Draft a follow-up for a lead after', 'note' => 'days without activity', 'type' => 'int', 'min' => 1, 'max' => 180],
+            'follow_up_days_early' => ['label' => 'Draft a follow-up for an early opportunity after', 'note' => 'days without activity (stages A, B; robotic C1, C2)', 'type' => 'int', 'min' => 1, 'max' => 180],
+            'follow_up_days_late' => ['label' => 'Draft a follow-up for a late opportunity after', 'note' => 'days without activity (stages C, D; robotic C3, C4)', 'type' => 'int', 'min' => 1, 'max' => 180],
+            'follow_up_escalate_days' => ['label' => 'Tell the manager of a follow-up draft left for', 'note' => 'days', 'type' => 'int', 'min' => 1, 'max' => 30],
             'library_max_mb' => ['label' => 'Largest Library file', 'note' => 'MB (the server must allow it too)', 'type' => 'int', 'min' => 1, 'max' => 500],
         ];
     }

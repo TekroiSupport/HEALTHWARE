@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Activities\ActivityRules;
+use App\Domain\FollowUps\FollowUpRules;
 use App\Models\Activity;
+use App\Models\FollowUpDraft;
 use App\Models\User;
 use App\Services\Dashboards;
 use Illuminate\Http\Request;
@@ -41,7 +43,7 @@ class HomeController extends Controller
     public static function today(User $user): array
     {
         if (! $user->role->maySell()) {
-            return ['today' => [], 'overdue' => []];
+            return ['today' => [], 'overdue' => [], 'followUps' => 0];
         }
         $labels = ActivityController::labels();
         $with = ['doctor:id,name', 'lead:id,contact_name,hospital_name,account_id', 'account:id,name', 'opportunity:id,title'];
@@ -55,6 +57,8 @@ class HomeController extends Controller
             'overdue' => (clone $mine)->where('status', ActivityRules::PLANNED)->where('starts_at', '<', today())
                 ->with($with)->orderBy('starts_at')->limit(20)->get()
                 ->map(fn ($a) => ActivityController::row($a, $labels)),
+            // follow-ups drafted for this person (section 14)
+            'followUps' => FollowUpDraft::where('owner_id', $user->id)->where('status', FollowUpRules::PENDING)->count(),
         ];
     }
 }
