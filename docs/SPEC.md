@@ -387,6 +387,17 @@ As built (part 2a; serials, installation reports and trace search follow in 2b, 
 - **Links**: each end-user PO line is linked to dealer order lines of the same dealer and item, in any combination. The linked quantity never exceeds the dealer order line or the end-user PO line, and linking is locked so two people cannot exceed it at once. Links can be made before approval, so the sales order carries them, and after, for a dealer's stock order. A rejected order cannot be linked. A link whose sales order is in SAP stays.
 - **Stage F of a dealer opportunity**: the end user's PO, a dealer order linked to it, and that order's SAP sales order number.
 
+As built (part 2b):
+
+- **Serials are read live from SAP.** On a delivery, SAP creates an equipment card for each serial. The card names its delivery and the delivery line names its sales order, so each order (dealer or direct) shows its delivered units once its sales order is in SAP. Serials that look like placeholders (".-", "1", "1---") are flagged for correction in SAP.
+- **Allocation** (dealer orders): each delivered serial is given to an end-user PO line that the order serves for that item. The serials given to a line never exceed the quantity linked between the order and that line. A unit has one end user, and it stays once installed.
+- **Installation report**: the installation date (not before the delivery, not in the future), where it was installed, and the report file. It is recorded once per unit; for a dealer sale, after the serial has its end user. The queue then updates the unit's equipment card in SAP:
+  - HWPL's own "installed" field (`U_INSTAL` = Y, never set so far);
+  - the report number and date (`U_INSTREPORT`);
+  - the install location;
+  - for a dealer sale, the end user as the card's direct customer (SAP fills in the buyer, which for a dealer sale is the dealer), when the end user is a SAP business partner.
+- **Trace search** (menu "Serial traceability") finds orders by dealer, end user or organisation, dealer PO, end-user PO, order (DO- reference or SAP order number), item or part number, serial (in SAP) or installation report (IR- reference). Each result shows the chain Opportunity → Quotation → Dealer PO → End-user PO → Order, then each unit with its delivery, end user, dealer price, end-user price and installation. Results are limited to the user's scope. A serial that came on no CRM order is shown to national roles only.
+
 ## 13. Order to cash (in SAP)
 
 1. Customer PO uploaded. PO value must match the approved PI within a tolerance [setting]. Robotic: 10% advance also required.
@@ -514,7 +525,7 @@ Listed with types and sizes in `sap-setup/manifest.json`. Checked by `php artisa
 | OQUT | `U_CRMUUID`, `U_CRMOPP`, `U_CRMVER`, `U_QCAT`, `U_APPROVALID` (header); `U_MSP`, `U_APPROVALID` (lines) |
 | ORDR | `U_CRMUUID`, `U_CRMOPP`, `U_DEALERPO`, `U_ENDUSERPO`, `U_ENDUSER` |
 | OWTR | `U_CRMUUID`; `U_DemoNo` (already in HWPL's SAP) |
-| OINS | `U_INSTREPORT`, `U_CRMUUID` |
+| OINS | `U_INSTREPORT`, `U_CRMUUID`; the CRM also sets HWPL's own `U_INSTAL` (Y/N) on installation |
 | UDT `@HW_RELITEM` | related items: `U_MAINITEM`, `U_RELITEM`, `U_RELTYPE`, `U_SORT` |
 | `SBO_SP_TransactionNotification` | reject duplicate `U_CRMUUID` on OQUT, ORDR, OWTR; reject ORDR lines below the item's MSP price-list price without `U_APPROVALID` |
 

@@ -11,6 +11,7 @@ use App\Models\DealerOrderLine;
 use App\Models\Demo;
 use App\Models\DemoLine;
 use App\Models\DemoUnit;
+use App\Models\Installation;
 use App\Models\Opportunity;
 use App\Models\OrderRequest;
 use App\Models\QuoteLine;
@@ -20,6 +21,7 @@ use App\Sap\Payloads\CustomerConversionPayload;
 use App\Sap\Payloads\DealerSalesOrderPayload;
 use App\Sap\Payloads\DemoDispatchPayload;
 use App\Sap\Payloads\DemoReturnPayload;
+use App\Sap\Payloads\EquipmentCardInstallPayload;
 use App\Sap\Payloads\LeadBusinessPartnerPayload;
 use App\Sap\Payloads\SalesOrderPayload;
 use App\Sap\Payloads\SalesQuotationPayload;
@@ -226,5 +228,13 @@ class PayloadSnapshotTest extends TestCase
             'dealerState' => 'BR', 'companyState' => 'TS', 'rates' => ['HWPL20354' => 18, 'HWPL20355' => 5], 'warehouse' => 'STK-WH',
             'salesPerson' => 173, 'approvalId' => 501, 'endUser' => 'C06120', 'endUserPos' => 'PO/2026/HW/039, PO/2026/HW/041',
         ], '2026-12-03'));
+    }
+
+    public function test_equipment_card_installation(): void
+    {
+        $i = (new Installation)->forceFill(['id' => 12, 'installed_on' => '2026-12-03', 'location' => 'Urology OT 2, Ruban Memorial Hospital, Patliputra Colony, Patna']);
+
+        $this->assertSnapshot('equipment_card_installation', EquipmentCardInstallPayload::from($i, 'C06120'));
+        $this->assertArrayNotHasKey('DirectCustomerCode', EquipmentCardInstallPayload::from($i, null), 'a direct sale keeps the buyer');
     }
 }

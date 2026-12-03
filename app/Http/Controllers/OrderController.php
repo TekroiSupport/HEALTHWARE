@@ -144,6 +144,7 @@ class OrderController extends Controller
                 'posted' => $c->job?->status?->value === 'posted',
             ])->values(),
             'canDecide' => $this->orders->mayDecide($user),
+            'serials' => SerialController::panel($user, $r),
             'canResend' => $canResend,
             'customerDefaults' => $canResend ? $this->customerDefaults($r->opportunity) : null,
             'options' => $this->customerOptions($canResend),

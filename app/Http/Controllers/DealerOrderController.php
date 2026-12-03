@@ -115,6 +115,7 @@ class DealerOrderController extends Controller
             'canRelease' => $user->hasRole(Role::Finance) && $o->status === DealerOrderRules::CREDIT_HOLD,
             'canEdit' => DealerOrderRules::editable($o->status) && $o->owner_id === $user->id,
             'missingRates' => $o->status === DealerOrderRules::PENDING ? $this->dealerOrders->itemsWithoutRate($o) : [],
+            'serials' => SerialController::panel($user, $o),
         ]);
     }
 

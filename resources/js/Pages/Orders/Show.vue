@@ -3,6 +3,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import CustomerDetails from '../../Components/CustomerDetails.vue';
 import Field from '../../Components/Field.vue';
+import SerialsPanel from '../../Components/SerialsPanel.vue';
 import { customerFields } from '../../customerForm.js';
 import { money } from '../../money.js';
 
@@ -13,6 +14,7 @@ const props = defineProps({
     canResend: { type: Boolean, required: true },
     customerDefaults: { type: Object, default: null },
     options: { type: Object, required: true },
+    serials: { type: Object, required: true },
 });
 
 const page = usePage();
@@ -69,6 +71,8 @@ const chip = {
                 <p v-if="order.postingError" class="mt-3 rounded-lg bg-warn-soft px-3 py-2" role="alert">SAP refused the sales order: {{ order.postingError }} See "Not yet posted".</p>
                 <p v-if="order.remarks" class="mt-3 rounded-lg bg-chip px-3 py-2">Finance: {{ order.remarks }} <span class="text-muted">· {{ order.decidedBy }} · {{ order.decidedAt }}</span></p>
             </section>
+
+            <SerialsPanel :panel="serials" :default-location="order.account" />
 
             <section v-if="order.overdue.length" class="rounded-xl border border-line bg-card">
                 <h2 class="border-b border-line px-4 py-3 font-semibold">Invoices overdue more than {{ order.overdueDays }} days</h2>
