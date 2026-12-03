@@ -23,6 +23,7 @@ use App\Reports\Catalogue\ReceivablesAgeing;
 use App\Reports\Catalogue\RenewalsDue;
 use App\Reports\Catalogue\Revenue;
 use App\Reports\Catalogue\SalesByModel;
+use App\Reports\Catalogue\Travel;
 use App\Reports\Catalogue\WinLoss;
 
 /**
@@ -35,7 +36,7 @@ final class Reports
     private const BUILT = [
         OpenProformas::class, OpenQuotations::class, MspDeviation::class, ApprovalTurnaround::class, ProspectStaging::class,
         BomTracker::class, LeadFunnel::class, LeadsVsOpportunities::class, LeadsByEvent::class, ColdCalls::class,
-        WinLoss::class, Demos::class, EventsCalendar::class, Activities::class,
+        WinLoss::class, Demos::class, EventsCalendar::class, Activities::class, Travel::class,
         SalesByModel::class, Revenue::class, GrossMargin::class, ForecastVsActual::class, ReceivablesAgeing::class, Installations::class, RenewalsDue::class,
     ];
 
@@ -49,7 +50,6 @@ final class Reports
 
     /** Not built yet: code => [title, access, group, why]. */
     private const LATER = [
-        'R23' => ['Total travel expenditure', 'ITN', 'Activity', 'Needs the visit log of the field app [D12].'],
         'R25' => ['Incentive accrued', 'IT', 'Sales', 'Waits for HWPL\'s incentive policy [D13].'],
     ];
 

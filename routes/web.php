@@ -25,6 +25,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SerialController;
 use App\Http\Controllers\TargetController;
 use App\Http\Controllers\ToumaiController;
+use App\Http\Controllers\VisitPlanController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -58,6 +59,19 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::post('/activities/{activity}/cancel', [ActivityController::class, 'cancel'])->whereNumber('activity')->name('activities.cancel');
     });
     Route::get('/notifications/{id}', [NotificationController::class, 'open'])->name('notifications.open');
+
+    // Visit plans: week plan, approval, check-in (sections 14 and 23.7)
+    Route::get('/visit-plans', [VisitPlanController::class, 'index'])->name('visit-plans.index');
+    Route::get('/visit-plans/{plan}', [VisitPlanController::class, 'show'])->whereNumber('plan')->name('visit-plans.show');
+    Route::get('/visit-plans/accounts', [VisitPlanController::class, 'accounts'])->name('visit-plans.accounts');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/visit-plans/visits', [VisitPlanController::class, 'add'])->name('visit-plans.add');
+        Route::delete('/visit-plans/visits/{activity}', [VisitPlanController::class, 'remove'])->whereNumber('activity')->name('visit-plans.remove');
+        Route::post('/visit-plans/{plan}/submit', [VisitPlanController::class, 'submit'])->whereNumber('plan')->name('visit-plans.submit');
+        Route::post('/visit-plans/{plan}/decide', [VisitPlanController::class, 'decide'])->whereNumber('plan')->name('visit-plans.decide');
+        Route::post('/visits/unplanned', [VisitPlanController::class, 'unplanned'])->name('visit-plans.unplanned');
+        Route::post('/activities/{activity}/check-in', [VisitPlanController::class, 'checkIn'])->whereNumber('activity')->name('activities.check-in');
+    });
 
     // Leads (docs/SPEC.md section 7.1)
     Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');

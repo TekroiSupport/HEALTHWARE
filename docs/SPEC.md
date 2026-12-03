@@ -457,6 +457,17 @@ As built (direct sales; dealer orders follow with section 12):
 - **Implicit follow-up:** a nightly job finds leads and opportunities with no activity for N days (setting per stage) and **drafts** an email, WhatsApp message, call reminder or meeting request using the last interaction, stage, latest quotation, requirement, pending action, expected close date and previous messages. The Exec reviews, edits and approves before anything is sent; dismissing needs a reason; an ignored draft escalates to the RM. Sending logs the activity and schedules the next follow-up.
 - **Offline:** the field app keeps today's plan, Account 360 for planned accounts, pinned library items and new entries on the phone, and syncs when back online. Conflicts are shown to the user, never silently overwritten.
 
+As built (Phase 8a, Visit plans, menu "Visit plans", `/visit-plans`):
+
+- **Week plan.** Sales Execs and RMs plan Monday to Saturday: each visit is a hospital or clinic they see, a time and a purpose (lookup `visit_purpose`: Follow-up, Prospecting, Tender pre-bid, Consumables, Demo, Other). A planned visit is a Site visit activity carrying the plan, so it is completed like any activity. Each day shows the clusters it covers.
+- **Approval.** Draft → Submitted → Approved, or Returned with a reason. The plan goes to the person's manager (an RM's to the NSM; the NSM may decide any plan; never the owner). Both are told in the app. A plan submitted or approved after Monday 00:00 is marked "after the week began". An approved plan is fixed; a visit outside it is an unplanned visit.
+- **Check-in** on the spot, on the visit's day, by its owner only: the phone's GPS fix, its precision and the time. A fix worse than 250 m is refused. With no usable fix the visit is checked in without location and the reason is kept. Site visits and demos can be checked in from the activity page too.
+- **Unplanned visit:** the account and a reason (lookup `unplanned_visit_reason`: Customer called, Nearby, Service lead, Manager asked, Other), checked in at once, then completed as an activity.
+- **Plan vs actual.** A planned visit is visited when checked in or completed; missed when its day passed without either, or it was cancelled or rescheduled; unplanned visits are counted apart. "Visits due that were made" = visited ÷ (visited + missed).
+- **Travel [D12]** is the straight-line distance between a person's GPS check-ins of the same day, in time order. The trip to the first visit and road distance are not known. The amount uses `CRM_TRAVEL_RATE_PER_KM`; unset, R23 shows km only.
+- The RM and NSM see the team's plans of the week, those waiting for them first, and review each with coverage by cluster.
+- Still to come in Phase 8: the installable app, offline use with sync and conflicts, the phone navigation of `mobile.html`, mobile approvals, scanning a site QR to check in, and Clinical Apps' own visit plans.
+
 ## 15. Targets and incentives
 
 - RM and NSM set targets per Sales Exec and period: value, and by principal by quantity and value. **Read-only for the Exec.**
@@ -512,7 +523,7 @@ As built (Phase 7a; SAP reports and dashboards follow):
 - **GM and cost are shown to the NSM only** (R06, R07).
 - **Excel**: a real .xlsx file, with numbers as numbers and text never turned into a formula. **PDF**: a print view, landscape A4, to print or save as PDF.
 - Built in 7a: R06 open PIs, R07 overall open quotations, R08 MSP deviation, R09 approvals pending and turnaround, R10 prospect staging, R12 BOM tracker, R15 lead funnel by source, R16 leads vs opportunities, R17 leads by event, R18 cold calls, R19 win and loss, R20 demos, R21 events calendar, R22 activities.
-- R23 travel waits for the field app's visit log [D12]. R25 incentive waits for HWPL's policy [D13].
+- R23 travel and visits (Phase 8a): per person and day, visits planned, visited, missed and unplanned, check-ins with and without location, km between check-ins and, when a rate is set, the amount (section 14). R25 incentive waits for HWPL's policy [D13].
 
 As built (Phase 7b, the SAP reports; read live, read-only):
 
@@ -538,7 +549,7 @@ As built (Phase 7c):
   - open quotations, MSP deviations of the period, the lead funnel by source, and receivables (outstanding and overdue).
 - **SAP is read after the page shows** (a deferred load), so Home never waits for SAP. If SAP cannot be read, the CRM figures and targets still show and the SAP part says so.
 - Clinical Apps keep their Home (today and overdue) until their clinical desk is built; Admin and dealers have none.
-- Plan vs actual visits waits for the field app's visit log [D12]. Tenders are not built yet.
+- **Plan vs actual visits** (Phase 8a) for the period: visited of planned, missed, unplanned and km, linked to R23. Tenders are not built yet.
 - **Scheduled push.** On any report, "Send me this" daily, weekly (Monday) or monthly (the 1st), with the filters chosen. `crm:push-reports` runs at 07:10 and builds the report as an Excel file, as the person sees it that morning: daily and weekly cover this month so far, monthly the month that ended. The person gets an **in-app notification** with the file, kept 90 days. A report the person's role no longer allows is not sent. Email and WhatsApp delivery come with messaging (Phase 9, D14). "Sent to you" on Reports lists the subscriptions, each of which can be stopped.
 
 ## 17. Notifications, WhatsApp and AI

@@ -40,6 +40,8 @@ enum LookupList: string
     case PcpndtDocument = 'pcpndt_document';
     case DemoFeedbackQuestion = 'demo_feedback_question';
     case ToumaiSurveyItem = 'toumai_survey_item';
+    case UnplannedVisitReason = 'unplanned_visit_reason';
+    case VisitPurpose = 'visit_purpose';
 
     public const OTHER = 'OTHER';
 
@@ -157,6 +159,14 @@ enum LookupList: string
             self::ToumaiSurveyItem => [ // R1 site survey of a Toumai site; Clinical Apps refine the list
                 'OT_SPACE' => 'OT size and layout', 'POWER' => 'Power and UPS', 'NETWORK' => 'Network', 'CSSD' => 'Sterilisation (CSSD)',
                 'STORAGE' => 'Instrument storage', 'ACCESS' => 'Access route for delivery',
+            ],
+            self::UnplannedVisitReason => [ // a visit outside the approved week plan, as in the prototype
+                'CUSTOMER_CALLED' => 'Customer called', 'NEARBY' => 'Nearby', 'SERVICE_LEAD' => 'Service lead',
+                'MANAGER_ASKED' => 'Manager asked', self::OTHER => 'Other',
+            ],
+            self::VisitPurpose => [ // the week plan's purposes, as in the prototype
+                'FOLLOW_UP' => 'Follow-up', 'PROSPECTING' => 'Prospecting', 'TENDER_PRE_BID' => 'Tender pre-bid',
+                'CONSUMABLES' => 'Consumables', 'DEMO' => 'Demo', self::OTHER => 'Other',
             ],
         };
     }
