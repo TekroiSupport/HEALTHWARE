@@ -3,7 +3,7 @@
  * The robotic tab of an opportunity: the C1 to C5 fields and the milestones the gates need
  * (docs/SPEC.md section 7.4).
  */
-import { useForm } from '@inertiajs/vue3';
+import { Link, useForm } from '@inertiajs/vue3';
 import { money } from '../money.js';
 
 const props = defineProps({
@@ -26,7 +26,10 @@ const toggle = (code) => {
 
 <template>
     <section class="rounded-xl border border-line bg-card">
-        <h2 class="border-b border-line px-4 py-3 font-semibold">Robotic system</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <h2 class="font-semibold">Robotic system</h2>
+            <Link v-if="panel.programme" :href="`/toumai/${panel.programme}`" class="text-sm font-medium text-brand underline">Toumai programme ›</Link>
+        </div>
         <form class="space-y-5 p-4 text-sm" novalidate @submit.prevent="save">
             <fieldset class="grid gap-3 sm:grid-cols-2" :disabled="!panel.canEdit">
                 <legend class="mb-2 font-medium">C1 Lead</legend>

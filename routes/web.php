@@ -23,6 +23,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\SerialController;
 use App\Http\Controllers\TargetController;
+use App\Http\Controllers\ToumaiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -191,6 +192,17 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::delete('/serial-allocations/{allocation}', [SerialController::class, 'unallocate'])->whereNumber('allocation')->name('serials.unallocate');
         Route::post('/dealer-orders/{order}/serials/{card}/install', [SerialController::class, 'installDealer'])->whereNumber(['order', 'card'])->name('serials.install-dealer');
         Route::post('/orders/{order}/serials/{card}/install', [SerialController::class, 'installDirect'])->whereNumber(['order', 'card'])->name('serials.install-direct');
+    });
+
+    // Toumai programme after a robotic sale (section 23.5)
+    Route::get('/toumai', [ToumaiController::class, 'index'])->name('toumai.index');
+    Route::get('/toumai/{programme}', [ToumaiController::class, 'show'])->whereNumber('programme')->name('toumai.show');
+    Route::middleware('sales.write')->group(function () {
+        Route::post('/toumai/{programme}/cae', [ToumaiController::class, 'cae'])->whereNumber('programme')->name('toumai.cae');
+        Route::put('/toumai/{programme}/site', [ToumaiController::class, 'site'])->whereNumber('programme')->name('toumai.site');
+        Route::post('/toumai/{programme}/step', [ToumaiController::class, 'step'])->whereNumber('programme')->name('toumai.step');
+        Route::post('/toumai/{programme}/instruments', [ToumaiController::class, 'instrument'])->whereNumber('programme')->name('toumai.instrument');
+        Route::post('/toumai/{programme}/cases', [ToumaiController::class, 'case'])->whereNumber('programme')->name('toumai.case');
     });
 
     // Targets and achievement (section 15)
