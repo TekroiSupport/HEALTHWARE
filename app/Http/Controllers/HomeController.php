@@ -5,12 +5,36 @@ namespace App\Http\Controllers;
 use App\Domain\Activities\ActivityRules;
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\Dashboards;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Home's "Today" and "Overdue" (docs/SPEC.md section 14). The full dashboard arrives with Reports.
  */
 class HomeController extends Controller
 {
+    public function index(Request $request, Dashboards $dashboards): Response
+    {
+        $user = $request->user();
+        $kind = $dashboards->kind($user);
+        $periods = $dashboards->periods();
+        $period = collect($periods)->pluck('value')->contains($request->query('period')) ? (string) $request->query('period') : $periods[0]['value'];
+
+        return Inertia::render('Home', [
+            'notifications' => $user->unreadNotifications()->latest()->limit(20)->get()
+                ->map(fn ($n) => ['id' => $n->id, 'title' => $n->data['title'] ?? '', 'body' => $n->data['body'] ?? '', 'at' => $n->created_at->diffForHumans()]),
+            ...self::today($user),
+            'dashboard' => $kind,
+            'period' => $period,
+            'periods' => $periods,
+            'crm' => $kind === null ? null : $dashboards->crm($user, $period),
+            // SAP is read after the page shows, so Home never waits for it
+            'sap' => $kind === null ? null : Inertia::defer(fn () => $dashboards->sap($user, $period, $kind), 'sap'),
+        ]);
+    }
+
     /**
      * @return array<string, mixed>
      */

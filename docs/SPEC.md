@@ -528,6 +528,19 @@ As built (Phase 7b, the SAP reports; read live, read-only):
 - If SAP cannot be read, the report says so instead of showing zeros.
 
 
+As built (Phase 7c):
+
+- **Dashboards on Home**, by role as in the prototype: the Sales Exec, the RM (team), and the NSM (national; other national roles get it without GM). Each has:
+  - a period (this month, quarter or financial year);
+  - five figures: target, booked and billed (SAP), plus, by role, open quotes and demos to orders (90 days), approvals pending with the median time to decide, open PIs, and MSP deviation;
+  - **target vs achievement to drill into**: the Exec by principal, the RM by Exec then principal, the NSM by RM's team then Exec;
+  - the pipeline by stage (A–D, and C1–C4 when there are robotic deals) with the weighted value;
+  - open quotations, MSP deviations of the period, the lead funnel by source, and receivables (outstanding and overdue).
+- **SAP is read after the page shows** (a deferred load), so Home never waits for SAP. If SAP cannot be read, the CRM figures and targets still show and the SAP part says so.
+- Clinical Apps keep their Home (today and overdue) until their clinical desk is built; Admin and dealers have none.
+- Plan vs actual visits waits for the field app's visit log [D12]. Tenders are not built yet.
+- **Scheduled push.** On any report, "Send me this" daily, weekly (Monday) or monthly (the 1st), with the filters chosen. `crm:push-reports` runs at 07:10 and builds the report as an Excel file, as the person sees it that morning: daily and weekly cover this month so far, monthly the month that ended. The person gets an **in-app notification** with the file, kept 90 days. A report the person's role no longer allows is not sent. Email and WhatsApp delivery come with messaging (Phase 9, D14). "Sent to you" on Reports lists the subscriptions, each of which can be stopped.
+
 ## 17. Notifications, WhatsApp and AI
 
 - Channels: in-app (pop-up and list), push on the field app, email, WhatsApp Business API [decision D14]. Every outbound message is logged with recipient, channel, template, time and delivery status.

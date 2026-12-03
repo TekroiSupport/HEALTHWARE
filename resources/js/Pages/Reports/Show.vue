@@ -1,6 +1,6 @@
 <script setup>
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, reactive } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, reactive, ref } from 'vue';
 import { money } from '../../money.js';
 
 const props = defineProps({
@@ -12,6 +12,7 @@ const props = defineProps({
     filters: { type: Object, required: true },
     periodLabel: { type: String, required: true },
     options: { type: Object, required: true },
+    frequencies: { type: Array, default: () => [] },
 });
 const f = reactive({ ...props.filters });
 const has = (k) => props.report.filters.includes(k);
@@ -39,6 +40,10 @@ const link = (row) =>
 // the cell that names the record carries the link
 const linkKey = computed(() => ['quote', 'opportunity', 'document', 'contact', 'event', 'demo', 'customer'].find((k) => props.columns.some((c) => c.key === k)));
 const sapDown = computed(() => props.notes.find((n) => n.startsWith('SAP could not be read')) ?? null);
+const frequency = ref('weekly');
+const subscribe = () => router.post(`/reports/${props.report.code}/subscribe?${query.value}`, { frequency: frequency.value }, { preserveScroll: true });
+const page = usePage();
+const status = computed(() => page.props.flash?.status);
 const select = 'rounded-lg border border-line bg-card px-2 py-1.5 text-sm';
 </script>
 
@@ -56,6 +61,7 @@ const select = 'rounded-lg border border-line bg-card px-2 py-1.5 text-sm';
         </div>
     </div>
 
+    <p v-if="status" class="mt-4 rounded-lg bg-chip px-3 py-2 text-sm" role="status">{{ status }}</p>
     <form class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="apply">
         <label v-if="has('period')" class="grid gap-1 text-xs text-muted">Period
             <select v-model="f.period" :class="select"><option v-for="p in options.periods" :key="p.value" :value="p.value">{{ p.label }}</option></select></label>
@@ -68,6 +74,11 @@ const select = 'rounded-lg border border-line bg-card px-2 py-1.5 text-sm';
         <label v-if="has('owner') && options.owners.length > 1" class="grid gap-1 text-xs text-muted">Person
             <select v-model="f.owner" :class="select"><option :value="null">Everyone</option><option v-for="o in options.owners" :key="o.id" :value="o.id">{{ o.name }}</option></select></label>
         <button type="submit" class="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-brand-ink">Show</button>
+        <span class="ml-auto flex items-end gap-2 text-sm">
+            <label class="grid gap-1 text-xs text-muted">Send me this
+                <select v-model="frequency" :class="select"><option v-for="fr in frequencies" :key="fr.value" :value="fr.value">{{ fr.label }}</option></select></label>
+            <button type="button" class="rounded-lg border border-line bg-card px-3 py-1.5" @click="subscribe">Subscribe</button>
+        </span>
     </form>
 
     <div class="mt-4 overflow-x-auto rounded-xl border border-line bg-card">

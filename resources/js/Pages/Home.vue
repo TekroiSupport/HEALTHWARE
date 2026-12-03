@@ -1,17 +1,25 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
+import Dashboard from '../Components/Dashboard.vue';
 
 defineProps({
     notifications: { type: Array, default: () => [] },
     today: { type: Array, default: () => [] },
     overdue: { type: Array, default: () => [] },
+    dashboard: { type: String, default: null },
+    crm: { type: Object, default: null },
+    sap: { type: Object, default: null },
+    period: { type: String, default: '' },
+    periods: { type: Array, default: () => [] },
 });
 </script>
 
 <template>
     <Head title="Home" />
     <h1 class="text-2xl font-semibold">Home</h1>
-    <p class="mt-1 text-muted">Today's plan and what needs you. The dashboard for your role arrives with the reports module.</p>
+    <p class="mt-1 text-muted">Your numbers, today's plan and what needs you.</p>
+
+    <Dashboard v-if="dashboard && crm" class="mt-6" :kind="dashboard" :crm="crm" :sap="sap" :period="period" :periods="periods" />
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
         <section class="rounded-xl border border-line bg-card">

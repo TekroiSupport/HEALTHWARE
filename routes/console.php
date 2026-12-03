@@ -20,3 +20,6 @@ Schedule::command('crm:sync-partners')->everyFiveMinutes()->withoutOverlapping()
 
 // the forecast is frozen when each month begins (section 10)
 Schedule::command('crm:forecast-snapshot')->monthlyOn(1, '00:15')->timezone(config('app.timezone'))->withoutOverlapping();
+
+// Reports people subscribed to, every morning before the working day (section 16)
+Schedule::command('crm:push-reports')->dailyAt('07:10')->timezone(config('app.timezone'))->withoutOverlapping();
