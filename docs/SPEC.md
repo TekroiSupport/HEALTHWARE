@@ -514,6 +514,20 @@ As built (Phase 7a; SAP reports and dashboards follow):
 - Built in 7a: R06 open PIs, R07 overall open quotations, R08 MSP deviation, R09 approvals pending and turnaround, R10 prospect staging, R12 BOM tracker, R15 lead funnel by source, R16 leads vs opportunities, R17 leads by event, R18 cold calls, R19 win and loss, R20 demos, R21 events calendar, R22 activities.
 - R23 travel waits for the field app's visit log [D12]. R25 incentive waits for HWPL's policy [D13].
 
+As built (Phase 7b, the SAP reports; read live, read-only):
+
+- **Scope.** Sales follow the SAP sales employee of each person in the user's scope (on the line, else the document, as in Targets); a person without one is named. Customers are the accounts the user sees. National roles read all of SAP. A principal is read through its SAP manufacturer.
+- **Values** are net of GST and of the header discount; credit notes are subtracted.
+- **R03** sales by model: booked (sales orders) and billed (invoices less credit notes) from SAP. Advance prospects are the live quotation lines of open opportunities at C, D, C3 or C4, and lost is the same for opportunities lost in the period.
+- **R04** revenue: every invoice line, and every credit-note line as a negative, with the sales employee.
+- **R05** GM per invoice and credit note, **NSM only** (not every national role). Cost is SAP's purchase price on the line, as SAP's own gross profit uses it. About half of HWPL's invoice lines have no cost in SAP, so GM % is over the revenue that has one, and the report says how much has none.
+- **R14** forecast vs actual: each line of the forecast frozen on the 1st of a month for that month, against what SAP billed the same customer for the same item that month.
+- **R24** AR due and ageing by customer (not due, 1–30, 31–60, 61–90, over 90 days, oldest).
+- **R26** installations from SAP's equipment cards: delivery and age, installed, warranty and AMC end, the end user.
+- **R27** warranty and AMC ends in the period, with days left.
+- If SAP cannot be read, the report says so instead of showing zeros.
+
+
 ## 17. Notifications, WhatsApp and AI
 
 - Channels: in-app (pop-up and list), push on the field app, email, WhatsApp Business API [decision D14]. Every outbound message is logged with recipient, channel, template, time and delivery status.
