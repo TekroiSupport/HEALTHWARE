@@ -93,6 +93,7 @@ class LoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route($dealer ? 'dealer.login' : 'login');
+        // the field app's offline copy (Today, Account 360, unsent changes) goes with the session
+        return redirect()->route($dealer ? 'dealer.login' : 'login')->header('Clear-Site-Data', '"cache", "storage"');
     }
 }

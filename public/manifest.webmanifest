@@ -1,0 +1,16 @@
+{
+    "name": "Healthware CRM",
+    "short_name": "Healthware",
+    "description": "Healthware's CRM for the field: today's plan, visits, accounts and approvals.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#f4f6f5",
+    "theme_color": "#127a6a",
+    "icons": [
+        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

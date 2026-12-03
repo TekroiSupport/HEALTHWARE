@@ -31,6 +31,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => [
                 'user' => $role === null ? null : [
+                    'id' => $request->user()->id,
                     'name' => $request->user()->name,
                     'role' => $role->value,
                     'roleLabel' => $role->label(),
@@ -38,6 +39,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'company' => $request->user()?->company ?? 'HWPL',
             'nav' => $role === null ? [] : $this->menu($role),
+            'tabs' => $role === null ? [] : $this->links(Navigation::tabs($role)),
             'menuKey' => $this->menuKey($request),
             'unreadNotifications' => fn () => $role === null ? 0 : $request->user()->unreadNotifications()->count(),
             // a link in the top bar while any of the user's changes have not reached SAP
@@ -74,11 +76,20 @@ class HandleInertiaRequests extends Middleware
      */
     private function menu(Role $role): array
     {
+        return $this->links(Navigation::for($role));
+    }
+
+    /**
+     * @param  list<array{key: string, label: string}>  $items
+     * @return list<array{key: string, label: string, href: string|null}>
+     */
+    private function links(array $items): array
+    {
         return array_map(function (array $item) {
             $route = $item['key'].'.index';
 
             return [...$item, 'href' => Route::has($route) ? route($route, absolute: false) : null];
-        }, Navigation::for($role));
+        }, $items);
     }
 
     /**

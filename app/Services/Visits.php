@@ -137,9 +137,10 @@ final class Visits
      *
      * @param  array{method: string|null, lat?: mixed, lng?: mixed, accuracy?: mixed, note?: string|null}  $fix
      */
-    public function checkIn(User $by, Activity $visit, array $fix): void
+    public function checkIn(User $by, Activity $visit, array $fix, ?Carbon $at = null): void
     {
-        DB::transaction(function () use ($by, $visit, $fix) {
+        $at ??= now();
+        DB::transaction(function () use ($by, $visit, $fix, $at) {
             $a = Activity::whereKey($visit->id)->lockForUpdate()->first();
             abort_unless($a->owner_id === $by->id, 403);
             $problems = VisitRules::checkInProblems([
@@ -147,14 +148,14 @@ final class Visits
                 'status' => $a->status,
                 'checked_in' => $a->checked_in_at !== null,
                 'date' => $a->starts_at->toDateString(),
-                'today' => now()->toDateString(),
+                'today' => $at->toDateString(),
             ]);
             if ($problems !== []) {
                 throw ValidationException::withMessages($problems);
             }
             $gps = $fix['method'] === VisitRules::GPS;
             $a->update([
-                'checked_in_at' => now(),
+                'checked_in_at' => $at,
                 'check_in_method' => $fix['method'],
                 'check_in_lat' => $gps ? round((float) $fix['lat'], 6) : null,
                 'check_in_lng' => $gps ? round((float) $fix['lng'], 6) : null,
@@ -165,21 +166,24 @@ final class Visits
     }
 
     /**
-     * A visit outside the approved plan: logged now, with its reason, and checked in.
+     * A visit outside the approved plan: logged now (or when it was made on the phone), with its
+     * reason, and checked in.
      *
      * @param  array{account_id: int, reason: string, purpose?: string|null, method: string|null, lat?: mixed, lng?: mixed, accuracy?: mixed, note?: string|null}  $data
      */
-    public function unplanned(User $by, array $data): Activity
+    public function unplanned(User $by, array $data, ?Carbon $at = null): Activity
     {
-        return DB::transaction(function () use ($by, $data) {
+        $at ??= now();
+
+        return DB::transaction(function () use ($by, $data, $at) {
             $visit = $this->activities->plan($by, [
                 'type' => self::VISIT_TYPE,
                 'subject' => trim((string) ($data['purpose'] ?? '')) ?: 'Unplanned visit',
-                'starts_at' => now()->format('Y-m-d H:i:s'),
+                'starts_at' => $at->format('Y-m-d H:i:s'),
                 'account_id' => $data['account_id'],
             ]);
             $visit->update(['unplanned_reason' => $data['reason']]);
-            $this->checkIn($by, $visit, $data);
+            $this->checkIn($by, $visit, $data, $at);
 
             return $visit->refresh();
         });

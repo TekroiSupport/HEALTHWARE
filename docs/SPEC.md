@@ -466,7 +466,25 @@ As built (Phase 8a, Visit plans, menu "Visit plans", `/visit-plans`):
 - **Plan vs actual.** A planned visit is visited when checked in or completed; missed when its day passed without either, or it was cancelled or rescheduled; unplanned visits are counted apart. "Visits due that were made" = visited ÷ (visited + missed).
 - **Travel [D12]** is the straight-line distance between a person's GPS check-ins of the same day, in time order. The trip to the first visit and road distance are not known. The amount uses `CRM_TRAVEL_RATE_PER_KM`; unset, R23 shows km only.
 - The RM and NSM see the team's plans of the week, those waiting for them first, and review each with coverage by cluster.
-- Still to come in Phase 8: the installable app, offline use with sync and conflicts, the phone navigation of `mobile.html`, mobile approvals, scanning a site QR to check in, and Clinical Apps' own visit plans.
+
+As built (Phase 8b, the field app):
+
+- **Installable**: a web app manifest and icons, so "Add to Home Screen" installs Healthware CRM. A service worker keeps the app's built files on the phone. Pages always come from the network; only Today and Sync are kept, as last seen online. Without signal any other screen falls back to Today, or to a "No signal" page.
+- **Phone navigation** as in `mobile.html`: bottom tabs (Sales: Today, Accounts, Pipeline, Demos; Clinical Apps: Desk, Demos, Accounts, Library; dealers: Home, Library) and **More** for the full menu. On a phone, signing out is under More.
+- **Today** (`/today`): today's activities and tomorrow's visits, the overdue ones, and **Account 360** for each account planned today or tomorrow (address, doctors with a call link, open opportunities, the last five activities). It also holds the user's accounts, for an unplanned visit. All of it is kept on the phone, for the signed-in user only.
+- **Without signal**: check in (GPS works offline), log an unplanned visit and log an outcome. Each change keeps the time it was made on the phone and waits in **Sync** (`/today/sync`).
+- **Sync**: changes go one at a time, oldest first, when the phone is back online (and every minute while any wait). A change that needs an earlier one (the outcome of an unplanned visit made offline) waits for it. Sending a change twice is harmless.
+- **Conflicts are shown, never overwritten**:
+  - a visit checked in already keeps its first check-in;
+  - a visit cancelled or rescheduled meanwhile is not checked in;
+  - an outcome for an activity closed elsewhere is held: the user keeps theirs as a separate activity, done when it was done on the phone, or discards it.
+- **Failures say why** and can be tried again:
+  - the phone's clock more than 10 minutes ahead;
+  - a change older than 7 days, which is entered on the activity instead;
+  - a weak fix, or the wrong day;
+  - an account or activity that is not the user's.
+- **Signing out clears the phone** (the server sends Clear-Site-Data, and the app clears its copy). Unsent changes are warned about first.
+- Still to come: offline new leads (duplicate check at sync), pinned library items (with the Library), mobile approvals (8c), scanning a site QR to check in, and Clinical Apps' own visit plans.
 
 ## 15. Targets and incentives
 

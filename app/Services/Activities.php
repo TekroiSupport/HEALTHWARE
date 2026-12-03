@@ -41,12 +41,13 @@ final class Activities
 
     /**
      * Mark done. A next action other than None plans the follow-up as a new activity.
+     * $today is the day it was done: today, or the day it was logged on the phone offline.
      *
      * @param  array<string, mixed>  $in  outcome, next_action, follow_up_on, remarks
      */
-    public function complete(User $by, Activity $a, array $in): ?Activity
+    public function complete(User $by, Activity $a, array $in, ?string $today = null): ?Activity
     {
-        $problems = ActivityRules::completeProblems($a->status, $a->type, [...$in, 'today' => now()->toDateString()]);
+        $problems = ActivityRules::completeProblems($a->status, $a->type, [...$in, 'today' => $today ?? now()->toDateString()]);
         if ($problems !== []) {
             throw ValidationException::withMessages($problems);
         }

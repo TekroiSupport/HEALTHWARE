@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
+import { clearField, field, needsYou, pending, useField } from '../field.js';
 
 const page = usePage();
 const nav = computed(() => page.props.nav ?? []);
@@ -8,6 +9,24 @@ const user = computed(() => page.props.auth?.user ?? null);
 const company = computed(() => page.props.company ?? 'HWPL');
 const unposted = computed(() => page.props.unposted ?? null);
 const open = ref(false);
+const tabs = computed(() => page.props.tabs ?? []);
+const fieldStatus = computed(() =>
+    [!field.online ? 'Offline' : '', needsYou.value.length ? `${needsYou.value.length} to check` : pending.value.length ? `${pending.value.length} to sync` : ''].filter(Boolean).join(' · '),
+);
+
+// the field app's offline copy (section 14): what waits to be sent shows in the top bar
+if (user.value?.id) {
+    useField(user.value.id);
+}
+
+/** Signing out removes the phone's copy; unsent changes would be lost, so ask first. */
+async function signOut() {
+    if (pending.value.length && !confirm(`${pending.value.length} ${pending.value.length === 1 ? 'change has' : 'changes have'} not been sent yet and will be lost. Sign out anyway?`)) {
+        return;
+    }
+    await clearField();
+    router.post('/logout');
+}
 
 /** The current screen's menu key, sent by the server with every page. */
 const current = computed(() => page.props.menuKey ?? null);
@@ -48,7 +67,7 @@ function href(item) {
             </button>
             <span class="font-semibold text-brand">{{ company }}</span>
             <span class="hidden text-sm text-muted sm:inline">CRM</span>
-            <div class="ml-auto flex items-center gap-3 text-sm">
+            <div class="ml-auto flex min-w-0 items-center gap-2 text-sm sm:gap-3">
                 <Link
                     v-if="unposted && Number(unposted.total) > 0"
                     href="/not-yet-posted"
@@ -57,10 +76,17 @@ function href(item) {
                 >
                     {{ Number(unposted.failed) > 0 ? `${unposted.failed} failed` : `${unposted.total} not yet posted` }}
                 </Link>
+                <!-- the field app: offline, and what waits to be sent (one badge, to fit a phone) -->
+                <a
+                    v-if="fieldStatus"
+                    href="/today/sync"
+                    class="rounded-full px-3 py-1 font-medium whitespace-nowrap"
+                    :class="[tabs.length ? 'hidden sm:inline-block' : '', needsYou.length ? 'bg-bad text-white' : !field.online ? 'bg-warn-soft text-warn' : 'bg-chip']"
+                >
+                    {{ fieldStatus }}
+                </a>
                 <span v-if="user" class="hidden text-muted sm:inline">{{ user.name }} · {{ user.roleLabel }}</span>
-                <Link v-if="user" href="/logout" method="post" as="button" class="rounded-md px-2 py-1 whitespace-nowrap text-muted underline">
-                    Sign out
-                </Link>
+                <button v-if="user" type="button" class="rounded-md px-2 py-1 whitespace-nowrap text-muted underline" :class="tabs.length ? 'hidden sm:inline' : ''" @click="signOut">Sign out</button>
             </div>
         </header>
 
@@ -84,14 +110,43 @@ function href(item) {
                         </Link>
                     </li>
                 </ul>
+                <!-- on a phone with tabs, signing out is under More -->
+                <button v-if="user && tabs.length" type="button" class="mt-3 block w-full rounded-md border-t border-line px-3 pt-3 pb-2 text-left text-[15px] text-muted sm:hidden" @click="signOut">
+                    Sign out · {{ user.name }}
+                </button>
             </nav>
 
-            <main class="min-w-0 flex-1 p-4 lg:p-6">
+            <main class="min-w-0 flex-1 p-4 lg:p-6" :class="tabs.length ? (fieldStatus ? 'pb-32 sm:pb-24 lg:pb-6' : 'pb-24 lg:pb-6') : ''">
                 <slot />
             </main>
         </div>
 
-        <div v-if="popups.length" class="fixed right-4 bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)] space-y-2" role="status" aria-live="polite">
+        <!-- on a phone the field app's status sits above the tabs, where the top bar has no room -->
+        <a
+            v-if="tabs.length && fieldStatus"
+            href="/today/sync"
+            class="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 block px-4 py-1.5 text-center text-sm font-medium sm:hidden"
+            :class="needsYou.length ? 'bg-bad text-white' : !field.online ? 'bg-warn-soft text-warn' : 'bg-chip text-ink'"
+        >
+            {{ fieldStatus }} ›
+        </a>
+        <!-- the field app's tabs on a phone (prototype mobile.html); More opens the menu -->
+        <nav v-if="tabs.length" class="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden" :style="{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }" aria-label="Tabs">
+            <Link
+                v-for="t in tabs"
+                :key="t.key"
+                :href="href(t)"
+                class="flex h-14 items-center justify-center px-1 text-center text-sm"
+                :class="t.key === current ? 'font-semibold text-brand' : 'text-muted'"
+                :aria-current="t.key === current ? 'page' : undefined"
+                @click="open = false"
+            >
+                {{ t.label }}
+            </Link>
+            <button type="button" class="flex h-14 items-center justify-center text-sm" :class="open ? 'font-semibold text-brand' : 'text-muted'" :aria-expanded="open" aria-controls="menu" @click="open = !open">More</button>
+        </nav>
+
+        <div v-if="popups.length" class="fixed right-4 bottom-20 z-40 lg:bottom-4 w-80 max-w-[calc(100vw-2rem)] space-y-2" role="status" aria-live="polite">
             <div v-for="p in popups" :key="p.id" class="rounded-xl border border-brand bg-card p-4 shadow-lg">
                 <p class="font-semibold">{{ p.title }}</p>
                 <p class="mt-1 text-sm text-muted">{{ p.body }}</p>
