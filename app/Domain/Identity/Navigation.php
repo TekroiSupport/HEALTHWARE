@@ -51,6 +51,9 @@ final class Navigation
         'not-yet-posted' => 'Not yet posted',
     ];
 
+    /** Labels the phone's bottom tabs use where they differ from the menu, as in the prototype. */
+    private const TAB_LABELS = ['today' => 'Today', 'opportunities' => 'Pipeline', 'clinical-desk' => 'Desk', 'clinical-demos' => 'Demos', 'dealer-home' => 'Home'];
+
     private const SALES = [
         'home', 'leads', 'universe', 'accounts', 'doctors', 'opportunities', 'quotations',
         'orders', 'approvals', 'demos', 'toumai', 'tenders', 'events', 'visit-plans', 'forecast',
@@ -80,6 +83,24 @@ final class Navigation
         };
 
         return array_map(fn (string $key) => ['key' => $key, 'label' => self::LABELS[$key]], $keys);
+    }
+
+    /**
+     * The field app's bottom tabs on a phone (prototype mobile.html); "More" opens the full menu.
+     *
+     * @return list<array{key: string, label: string}>
+     */
+    public static function tabs(Role $role): array
+    {
+        $keys = match ($role) {
+            Role::Exec, Role::Rm, Role::Nsm, Role::Marketing, Role::Support, Role::Finance, Role::Purchase => ['today', 'accounts', 'opportunities', 'demos'],
+            Role::ClinicalApps => ['clinical-desk', 'clinical-demos', 'accounts', 'library'],
+            Role::Dealer => ['dealer-home', 'library'],
+            Role::DemoApprover, Role::Warehouse, Role::Regulatory => ['today', 'demos', 'serials'],
+            Role::Admin => [],
+        };
+
+        return array_map(fn (string $key) => ['key' => $key, 'label' => self::TAB_LABELS[$key] ?? self::LABELS[$key]], $keys);
     }
 
     /**

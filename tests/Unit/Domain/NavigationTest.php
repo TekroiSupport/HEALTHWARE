@@ -68,4 +68,17 @@ class NavigationTest extends TestCase
             $this->assertSame($keys, array_values(array_unique($keys)), $role->value);
         }
     }
+
+    public function test_phone_tabs_follow_the_prototype(): void
+    {
+        $tabs = fn (Role $r) => array_column(Navigation::tabs($r), 'label');
+        $this->assertSame(['Today', 'Accounts', 'Pipeline', 'Demos'], $tabs(Role::Exec));
+        $this->assertSame(['Today', 'Accounts', 'Pipeline', 'Demos'], $tabs(Role::Nsm));
+        $this->assertSame(['Desk', 'Demos', 'Accounts', 'Library'], $tabs(Role::ClinicalApps));
+        $this->assertSame(['Home', 'Library'], $tabs(Role::Dealer));
+        $this->assertSame([], $tabs(Role::Admin));
+        foreach (Role::cases() as $role) {
+            $this->assertLessThanOrEqual(4, count(Navigation::tabs($role)), 'four tabs and More at most');
+        }
+    }
 }

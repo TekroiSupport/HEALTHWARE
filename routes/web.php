@@ -24,6 +24,7 @@ use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SerialController;
 use App\Http\Controllers\TargetController;
+use App\Http\Controllers\TodayController;
 use App\Http\Controllers\ToumaiController;
 use App\Http\Controllers\VisitPlanController;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +60,12 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::post('/activities/{activity}/cancel', [ActivityController::class, 'cancel'])->whereNumber('activity')->name('activities.cancel');
     });
     Route::get('/notifications/{id}', [NotificationController::class, 'open'])->name('notifications.open');
+
+    // The field app's Today and Sync, offline (section 14)
+    Route::get('/today', [TodayController::class, 'index'])->name('today.index');
+    Route::get('/today/pack', [TodayController::class, 'pack'])->name('today.pack');
+    Route::get('/today/sync', [TodayController::class, 'syncScreen'])->name('today.sync');
+    Route::post('/today/sync', [TodayController::class, 'sync'])->middleware(['sales.write', 'throttle:120,1'])->name('today.push');
 
     // Visit plans: week plan, approval, check-in (sections 14 and 23.7)
     Route::get('/visit-plans', [VisitPlanController::class, 'index'])->name('visit-plans.index');
