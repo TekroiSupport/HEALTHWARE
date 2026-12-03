@@ -25,7 +25,6 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SerialController;
 use App\Http\Controllers\TargetController;
 use App\Http\Controllers\ToumaiController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -47,11 +46,7 @@ Route::middleware('auth')->group(function () {
 
 // The app: password and SMS code both passed
 Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
-    Route::get('/', fn (Request $request) => Inertia::render('Home', [
-        'notifications' => $request->user()->unreadNotifications()->latest()->limit(20)->get()
-            ->map(fn ($n) => ['id' => $n->id, 'title' => $n->data['title'] ?? '', 'body' => $n->data['body'] ?? '', 'at' => $n->created_at->diffForHumans()]),
-        ...HomeController::today($request->user()),
-    ]))->name('home.index');
+    Route::get('/', [HomeController::class, 'index'])->name('home.index');
 
     // Activities (docs/SPEC.md section 14)
     Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
@@ -211,6 +206,9 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/reports/{code}', [ReportController::class, 'show'])->where('code', 'R\d{2}')->name('reports.show');
     Route::get('/reports/{code}/excel', [ReportController::class, 'export'])->where('code', 'R\d{2}')->name('reports.export');
     Route::get('/reports/{code}/print', [ReportController::class, 'print'])->where('code', 'R\d{2}')->name('reports.print');
+    Route::post('/reports/{code}/subscribe', [ReportController::class, 'subscribe'])->where('code', 'R\d{2}')->name('reports.subscribe');
+    Route::delete('/report-subscriptions/{subscription}', [ReportController::class, 'unsubscribe'])->whereNumber('subscription')->name('reports.unsubscribe');
+    Route::get('/report-pushes/{push}', [ReportController::class, 'pushed'])->whereNumber('push')->name('reports.pushed');
 
     // Targets and achievement (section 15)
     Route::get('/targets', [TargetController::class, 'index'])->name('targets.index');

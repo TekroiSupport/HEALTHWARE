@@ -3,17 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Identity\Role;
+use App\Domain\Reports\PushSchedule;
 use App\Domain\Targets\Period;
 use App\Models\Cluster;
 use App\Models\Principal;
 use App\Models\Region;
+use App\Models\ReportSubscription;
 use App\Models\User;
+use App\Reports\Excel;
 use App\Reports\Report;
 use App\Reports\ReportFilters;
 use App\Reports\Reports;
-use App\Reports\XlsxWriter;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -26,7 +32,14 @@ class ReportController extends Controller
 {
     public function index(Request $request): Response
     {
-        return Inertia::render('Reports/Index', ['reports' => Reports::catalogue($request->user())]);
+        $user = $request->user();
+
+        return Inertia::render('Reports/Index', [
+            'reports' => Reports::catalogue($user),
+            'subscriptions' => ReportSubscription::where('user_id', $user->id)->orderBy('code')->get()
+                ->map(fn ($s) => ['id' => $s->id, 'code' => $s->code, 'title' => Reports::find($s->code)?->title(), 'frequency' => PushSchedule::FREQUENCIES[$s->frequency] ?? $s->frequency,
+                    'lastSent' => $s->last_sent_at?->format('d M Y')])->values(),
+        ]);
     }
 
     public function show(Request $request, string $code): Response
@@ -42,27 +55,47 @@ class ReportController extends Controller
             'filters' => $f->toArray(),
             'periodLabel' => $f->label(),
             'options' => $this->options($user),
+            'frequencies' => array_map(fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys(PushSchedule::FREQUENCIES), PushSchedule::FREQUENCIES),
         ]);
     }
 
     public function export(Request $request, string $code): BinaryFileResponse
     {
+        $report = $this->report($request->user(), $code);
+        $path = tempnam(sys_get_temp_dir(), 'rpt');
+        $name = Excel::write($report, $request->user(), ReportFilters::fromRequest($request), $path);
+
+        return response()->download($path, $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
+    }
+
+    /**
+     * Push the report to me daily, weekly or monthly, with the filters chosen now.
+     */
+    public function subscribe(Request $request, string $code): RedirectResponse
+    {
         $user = $request->user();
         $report = $this->report($user, $code);
+        $data = $request->validate(['frequency' => ['required', Rule::in(array_keys(PushSchedule::FREQUENCIES))]]);
         $f = ReportFilters::fromRequest($request);
-        $columns = $report->columns($user);
-        $result = $report->run($user, $f);
-        $line = fn (array $row) => array_map(fn ($c) => $this->cell($row[$c['key']] ?? null, $c['type'] ?? 'text'), $columns);
+        ReportSubscription::updateOrCreate(['user_id' => $user->id, 'code' => $report->code(), 'frequency' => $data['frequency']],
+            ['filters' => array_filter(['region' => $f->regionId, 'cluster' => $f->clusterId, 'principal' => $f->principalId, 'owner' => $f->ownerId])]);
 
-        $path = tempnam(sys_get_temp_dir(), 'rpt');
-        XlsxWriter::write($path, $report->code(), array_column($columns, 'label'), [
-            ...array_map($line, $result['rows']),
-            ...(isset($result['totals']) ? [$line($result['totals'])] : []),
-        ]);
+        return back()->with('status', "{$report->code()} will come to you ".lcfirst(PushSchedule::FREQUENCIES[$data['frequency']]).', in the app, as an Excel file.');
+    }
 
-        return response()->download($path, "{$report->code()} {$report->title()} {$f->period}.xlsx", [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        ])->deleteFileAfterSend();
+    public function unsubscribe(Request $request, int $subscription): RedirectResponse
+    {
+        ReportSubscription::where('user_id', $request->user()->id)->findOrFail($subscription)->delete();
+
+        return back()->with('status', 'Stopped.');
+    }
+
+    public function pushed(Request $request, int $push): BinaryFileResponse
+    {
+        $p = DB::table('report_pushes')->where('id', $push)->where('user_id', $request->user()->id)->first();
+        abort_if($p === null, 404);
+
+        return response()->download(Storage::disk('local')->path($p->file), $p->file_name);
     }
 
     public function print(Request $request, string $code): View
@@ -82,14 +115,6 @@ class ReportController extends Controller
         abort_unless($report->allows($user), 403, 'This report is not available for your role.');
 
         return $report;
-    }
-
-    private function cell(mixed $v, string $type): string|int|float|null
-    {
-        return $v === null ? null : match ($type) {
-            'money', 'number', 'percent' => is_numeric($v) ? (float) $v : (string) $v,
-            default => (string) $v,
-        };
     }
 
     /**
