@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Domain\Activities\ActivityRules;
 use App\Domain\Identity\Role;
+use App\Domain\Lookups\LookupList;
 use App\Domain\Visits\VisitPlanRules;
 use App\Domain\Visits\VisitRules;
 use App\Models\Activity;
@@ -25,11 +26,18 @@ final class Visits
     public function __construct(private readonly Activities $activities) {}
 
     /**
-     * Who plans their week: the Sales Execs and the RMs.
+     * Who plans their week: the Sales Execs, the RMs and the Clinical Apps engineers (who have
+     * their own visit plans, section 23.7).
      */
     public static function mayPlan(User $user): bool
     {
-        return in_array($user->role, [Role::Exec, Role::Rm], true);
+        return in_array($user->role, [Role::Exec, Role::Rm, Role::ClinicalApps], true);
+    }
+
+    /** The purposes a person's visits have: clinical ones for Clinical Apps. */
+    public static function purposes(User $user): LookupList
+    {
+        return $user->role === Role::ClinicalApps ? LookupList::ClinicalPurpose : LookupList::VisitPurpose;
     }
 
     public static function isApprover(User $user, VisitPlan $plan): bool

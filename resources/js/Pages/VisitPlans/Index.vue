@@ -12,6 +12,7 @@ const props = defineProps({
     mine: { type: Object, default: null },
     team: { type: Array, default: null },
     options: { type: Object, required: true },
+    base: { type: String, default: '/visit-plans' }, // Clinical Apps reach it as "Clinical visit plans"
 });
 
 const page = usePage();
@@ -26,7 +27,7 @@ const waiting = computed(() => (props.team ?? []).some((t) => t.toDecide));
 const plural = (n, one, many) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
 
 function go(week) {
-    router.get('/visit-plans', { week }, { preserveScroll: true });
+    router.get(props.base, { week }, { preserveScroll: true });
 }
 
 // adding a visit to a day
@@ -61,7 +62,7 @@ const tones = { Approved: 'bg-brand text-brand-ink', Returned: 'bg-bad text-whit
     <Head title="Visit plans" />
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-semibold">Visit plans</h1>
+            <h1 class="text-2xl font-semibold">{{ base === '/visit-plans' ? 'Visit plans' : 'Clinical visit plans' }}</h1>
             <p class="mt-1 text-muted">Week of {{ week.label }}</p>
         </div>
         <div class="flex flex-wrap gap-2 text-sm">
@@ -200,5 +201,5 @@ const tones = { Approved: 'bg-brand text-brand-ink', Returned: 'bg-bad text-whit
         </ul>
     </section>
 
-    <p v-if="!mine && !team" class="mt-6 text-muted">Visit plans are made by the Sales Execs and the RMs.</p>
+    <p v-if="!mine && !team" class="mt-6 text-muted">Visit plans are made by the Sales Execs, the RMs and Clinical Apps.</p>
 </template>

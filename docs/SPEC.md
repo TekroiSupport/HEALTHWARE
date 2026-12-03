@@ -490,7 +490,7 @@ As built (Phase 8c, mobile approvals):
 - **Today** has **Waiting for you** for approvers: how many quotations wait for them (opening Approvals), and their team's submitted week plans in full (days, clusters, visits). It is kept on the phone.
 - **Deciding without signal.** On Approvals (also kept on the phone) an approver can approve, forward, send back or reject. On Today an RM (or the NSM) can approve a week plan or return it with what to change. The same rules apply as online: remarks are needed to send back, reject or forward, and a reason to return a plan. The decision waits in Sync.
 - **Applies only if unchanged** (as in the prototype): a quotation decision applies only if the version still waits at the step the approver saw; a plan decision only if the plan is still waiting for approval. Otherwise Sync says what it is now, and nothing is applied. Only the step's approver can decide, as online. Applied decisions notify the Sales Exec as usual, at the time they reach the server.
-- Still to come: offline new leads (duplicate check at sync), scanning a site QR to check in, and Clinical Apps' own visit plans. Dealer-order, demo and customer-creation approvals stay online-only.
+- Still to come: offline new leads (duplicate check at sync) and scanning a site QR to check in. Dealer-order, demo and customer-creation approvals stay online-only.
 
 ## 15. Targets and incentives
 
@@ -572,7 +572,7 @@ As built (Phase 7c):
   - the pipeline by stage (A–D, and C1–C4 when there are robotic deals) with the weighted value;
   - open quotations, MSP deviations of the period, the lead funnel by source, and receivables (outstanding and overdue).
 - **SAP is read after the page shows** (a deferred load), so Home never waits for SAP. If SAP cannot be read, the CRM figures and targets still show and the SAP part says so.
-- Clinical Apps keep their Home (today and overdue) until their clinical desk is built; Admin and dealers have none.
+- Clinical Apps have their clinical desk (section 23.7) and keep Home for today and overdue; Admin and dealers have none.
 - **Plan vs actual visits** (Phase 8a) for the period: visited of planned, missed, unplanned and km, linked to R23. The tender pipeline is in Tenders and report T01; the NSM's dashboard figure stays open PIs.
 - **Scheduled push.** On any report, "Send me this" daily, weekly (Monday) or monthly (the 1st), with the filters chosen. `crm:push-reports` runs at 07:10 and builds the report as an Excel file, as the person sees it that morning: daily and weekly cover this month so far, monthly the month that ended. The person gets an **in-app notification** with the file, kept 90 days. A report the person's role no longer allows is not sent. Email and WhatsApp delivery come with messaging (Phase 9, D14). "Sent to you" on Reports lists the subscriptions, each of which can be stopped.
 
@@ -816,6 +816,28 @@ As built (menu "Library", `/library`; also a phone tab for Clinical Apps and dea
 - **Dealer secondary sales:** what the dealer sold to hospitals; verified entries count toward schemes.
 - **Dealer service requests:** raised to the Healthware service app, with engineer assignment and SLA tracking (integration to be confirmed with the service app owner).
 - **Leads to Healthware:** capital-equipment leads registered by a dealer are routed to the Healthware Exec for that cluster.
+
+As built (Clinical Apps):
+
+- **Clinical visit plans** (`/clinical/visit-plans`): the Visit plans module of section 14, for Clinical Apps engineers. Their purposes are the lookup `clinical_purpose`: demo support, installation and training, post-installation visit, application support, workshop / CME, case support (Toumai). The plan goes to their RM; check-in, offline use and plan vs actual are as for Sales.
+- **My clinical desk** (`/clinical`), for the engineer; their RM and the NSM can open an engineer's desk.
+  - **Four figures**:
+    - demos this month (and awaiting approval);
+    - trainings (and refreshers or follow-ups due);
+    - post-installation visits overdue (and sites tracked);
+    - sites under 60% of expected cases.
+  - **Calendar**: the engineer's visits from three days ago to ten ahead (done, missed, planned), and the demos assigned to them.
+  - **Skills & training**:
+    - the engineer's level per principal (Basic, Trained, Expert, Certified, with a note);
+    - training at customer sites: scheduled or done, people trained, certificates. A refresher is due `training_refresher_months` (12) after a training, and a scheduled training past its date is overdue.
+  - **Post-install**:
+    - which units: **SAP's equipment cards (OINS), read live and read-only**, for capital equipment delivered in the last `clinical_installed_months` (24) to customers in the engineer's clusters. Spares, accessories, consumables and AMCs, which also have cards, are left out by their item group's name (`clinical_not_equipment_groups`; checked in HWPL's SAP).
+    - the date: the CRM's installation report where there is one, else SAP's delivery date. SAP has no installation date; `U_INSTAL` is never set.
+    - the visits owed: at `post_install_visit_days` (30, 90, 180) after that date. Completed "post-installation visit" activities at the site count in order, and the most overdue show first.
+  - **Utilisation**: per unit (keyed by its SAP equipment card), the engineer sets the cases expected a month and logs the cases each month. Under 60% is flagged. SAP's counter fields on the equipment card are not used by HWPL (41 of 33,850 cards), so cases are logged in the CRM.
+  - **Toumai**: the programmes the engineer is assigned to.
+  - If SAP cannot be read, the desk says so and shows the rest.
+- The two new numbers are settings on Admin's Settings tab.
 
 ### 23.8 Admin
 

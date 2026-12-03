@@ -110,7 +110,7 @@ class VisitPlansTest extends TestCase
         $this->add($this->exec, '2026-12-02', $this->ruby)->assertNotFound();
         $this->add($this->exec, '2026-12-06', $this->sunrise)->assertSessionHasErrors('date');
         $this->add($this->exec, '2026-12-02', $this->sunrise, 'PARTY')->assertSessionHasErrors('purpose');
-        // CAE, NSM and Admin don't plan here
+        // the NSM and Admin don't plan (Clinical Apps do: their own visit plans)
         $this->add($this->nsm, '2026-12-02', $this->sunrise)->assertForbidden();
         $this->add($this->admin, '2026-12-02', $this->sunrise)->assertForbidden();
 

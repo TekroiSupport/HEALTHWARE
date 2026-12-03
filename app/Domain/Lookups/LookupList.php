@@ -47,6 +47,7 @@ enum LookupList: string
     case Procedure = 'procedure';
     case EquipmentCategory = 'equipment_category';
     case TenderPortal = 'tender_portal';
+    case ClinicalPurpose = 'clinical_purpose';
 
     public const OTHER = 'OTHER';
 
@@ -70,6 +71,7 @@ enum LookupList: string
             self::ActivityType => ['CALL', 'SITE_VISIT', 'DEMO', 'FOLLOW_UP'],
             self::NextAction => ['NONE', 'CALL', 'VISIT', 'DEMO'],
             self::LeadSource => ['DEALER'],
+            self::ClinicalPurpose => ['POST_INSTALL'],
             default => $this->fixed() ? array_keys($this->defaults()) : [],
         };
     }
@@ -215,6 +217,10 @@ enum LookupList: string
                 'IOUS' => 'Intra-operative ultrasound', 'ULTRASOUND' => 'Ultrasound (other)', 'LITHOTRIPTER' => 'Lithotripter (ESWL)',
                 'INTRACORPOREAL_LITHO' => 'Intracorporeal lithotripter', 'LASER' => 'Surgical laser', 'ENDOSCOPY_TOWER' => 'Endoscopy tower',
                 'URETEROSCOPE' => 'Ureteroscope', 'SURGICAL_ROBOT' => 'Surgical robot', self::OTHER => 'Other',
+            ],
+            self::ClinicalPurpose => [ // a Clinical Apps engineer's visit, as in the prototype; POST_INSTALL counts on the desk
+                'DEMO_SUPPORT' => 'Demo support', 'INSTALL_TRAINING' => 'Installation & training', 'POST_INSTALL' => 'Post-installation visit',
+                'APPLICATION_SUPPORT' => 'Application support', 'WORKSHOP' => 'Workshop / CME', 'CASE_SUPPORT' => 'Case support (Toumai)', self::OTHER => 'Other',
             ],
             self::TenderPortal => [ // prototype: GeM, CPPP, State; the state portals HWPL bids on, to refine
                 'GEM' => 'GeM', 'CPPP' => 'CPPP (eProcure)', 'STATE' => 'State portal', 'TSMSIDC' => 'Telangana TSMSIDC',

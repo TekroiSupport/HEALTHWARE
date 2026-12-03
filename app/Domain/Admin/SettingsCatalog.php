@@ -30,6 +30,8 @@ final class SettingsCatalog
             'tender_nsm_above' => ['label' => 'NSM decides tender go / no-go above', 'note' => '₹ estimated value; below, the RM', 'type' => 'money', 'min' => 0, 'max' => 1e11],
             'tender_reminder_days' => ['label' => 'Tender reminders before each key date', 'note' => 'days, separated by commas', 'type' => 'int_list', 'min' => 0, 'max' => 60],
             'travel_rate_per_km' => ['label' => 'Travel allowance per km', 'note' => '₹; empty shows km only [D12]', 'type' => 'nullable_money', 'min' => 0, 'max' => 1000],
+            'training_refresher_months' => ['label' => 'Training refresher due after', 'note' => 'months', 'type' => 'int', 'min' => 1, 'max' => 60],
+            'post_install_visit_days' => ['label' => 'Post-installation visits owed at', 'note' => 'days after installation, separated by commas', 'type' => 'int_list', 'min' => 1, 'max' => 730],
             'library_share_days' => ['label' => 'Library links shared with doctors work for', 'note' => 'days', 'type' => 'int', 'min' => 1, 'max' => 90],
             'library_max_mb' => ['label' => 'Largest Library file', 'note' => 'MB (the server must allow it too)', 'type' => 'int', 'min' => 1, 'max' => 500],
         ];
