@@ -490,7 +490,7 @@ As built (Phase 8c, mobile approvals):
 - **Today** has **Waiting for you** for approvers: how many quotations wait for them (opening Approvals), and their team's submitted week plans in full (days, clusters, visits). It is kept on the phone.
 - **Deciding without signal.** On Approvals (also kept on the phone) an approver can approve, forward, send back or reject. On Today an RM (or the NSM) can approve a week plan or return it with what to change. The same rules apply as online: remarks are needed to send back, reject or forward, and a reason to return a plan. The decision waits in Sync.
 - **Applies only if unchanged** (as in the prototype): a quotation decision applies only if the version still waits at the step the approver saw; a plan decision only if the plan is still waiting for approval. Otherwise Sync says what it is now, and nothing is applied. Only the step's approver can decide, as online. Applied decisions notify the Sales Exec as usual, at the time they reach the server.
-- Still to come: offline new leads (duplicate check at sync), pinned library items (with the Library), scanning a site QR to check in, and Clinical Apps' own visit plans. Dealer-order, demo and customer-creation approvals stay online-only.
+- Still to come: offline new leads (duplicate check at sync), scanning a site QR to check in, and Clinical Apps' own visit plans. Dealer-order, demo and customer-creation approvals stay online-only.
 
 ## 15. Targets and incentives
 
@@ -751,6 +751,19 @@ As built (Phase 6b):
 - Items by type (brochure, spec sheet, clinical paper, competitor sheet, demo video, price list, training, tender template) and principal, with version, size, languages, update date and download count.
 - Pin for offline use on the field app; share with a contact who has consent.
 - Visibility by role: price lists with MRP and MSP visible to Sales Execs and above; dealer transfer prices only in the dealer portal; dealers never see price lists with MSP or competitor sheets. **Clinical Apps must see clinical papers, training, demo videos, spec sheets and brochures** (the prototype hides everything from them; that is a prototype bug, not the design).
+
+As built (menu "Library", `/library`; also a phone tab for Clinical Apps and dealers):
+
+- **Items** have a type (lookup `library_type`), title, principal, product, languages (lookup `language`) and **versions**. Everyone opens the newest version; earlier ones stay listed with who uploaded them and what changed. The list shows type, version, principal, size, languages, update date and **downloads**, with type chips, a principal filter and a title search. Pinned items come first.
+- **Kept by Admin, Marketing and Sales Support**: add (PDF, Office, video or image, up to `CRM_LIBRARY_MAX_MB`, 50 MB), new version, retire (hidden from everyone else; its shared links stop) and bring back. Keeping the Library is not a sales write, so Admin may do it.
+- **Who sees what** (pure rules in `LibraryAccess`):
+  - Sales Execs, RMs, the NSM, Finance and Purchase: every type except dealer price lists.
+  - Dealers: brochures, spec sheets, clinical papers, demo videos, training and **dealer price lists** (transfer prices). Never price lists with MSP, competitor sheets or tender templates.
+  - Clinical Apps, Demo Approver, Warehouse and Regulatory: brochures, spec sheets, clinical papers, demo videos and training.
+  - An item outside a role's types cannot be opened even by its address.
+- **Downloads** count each opening by a user or through a shared link. The phone's offline copy is not counted.
+- **Pin for offline**: per user. The field app keeps each pinned file on the phone, fetching it again only when a newer version comes out, and keeps the Library page. Without signal, pinned items open; the rest say they need signal. Signing out clears it.
+- **Share with a doctor**: brochures, spec sheets, clinical papers and demo videos only, and only to a doctor the user may see who has **consent on file for that channel** (WhatsApp or email) and a number or email. Sharing makes a link to that version that works for `CRM_LIBRARY_SHARE_DAYS` (14) days without sign-in. The user sends it from their own WhatsApp or email (a ready message opens WhatsApp or the mail app); sending through the WhatsApp Business API comes with messaging [D14]. Each share is listed on the item with how often it was opened: to the sharer for their own, to those who keep the Library for all.
 
 ### 23.7 Visit plans, clinical desk and dealer extras
 

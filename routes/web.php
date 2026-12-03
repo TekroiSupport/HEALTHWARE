@@ -16,6 +16,7 @@ use App\Http\Controllers\EventController;
 use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
+use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\NotYetPostedController;
 use App\Http\Controllers\OpportunityController;
@@ -46,6 +47,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 });
 
+// A Library item shared with a doctor (section 23.6): no sign-in, until the link expires
+Route::get('/s/{token}', [LibraryController::class, 'shared'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:30,1')->name('library.shared');
+
 // The app: password and SMS code both passed
 Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/', [HomeController::class, 'index'])->name('home.index');
@@ -66,6 +70,19 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/today/pack', [TodayController::class, 'pack'])->name('today.pack');
     Route::get('/today/sync', [TodayController::class, 'syncScreen'])->name('today.sync');
     Route::post('/today/sync', [TodayController::class, 'sync'])->middleware(['sales.write', 'throttle:120,1'])->name('today.push');
+
+    // Library (section 23.6). Keeping it (add, new version, retire) is for Admin, Marketing and Sales Support,
+    // checked in the controller: it is not a sales write, so Admin may do it.
+    Route::get('/library', [LibraryController::class, 'index'])->name('library.index');
+    Route::get('/library/{item}', [LibraryController::class, 'show'])->whereNumber('item')->name('library.show');
+    Route::get('/library/{item}/file', [LibraryController::class, 'file'])->whereNumber('item')->name('library.file');
+    Route::get('/library/doctors', [LibraryController::class, 'doctors'])->name('library.doctors');
+    Route::post('/library', [LibraryController::class, 'store'])->name('library.store');
+    Route::post('/library/{item}/versions', [LibraryController::class, 'version'])->whereNumber('item')->name('library.version');
+    Route::post('/library/{item}/retire', [LibraryController::class, 'retire'])->whereNumber('item')->name('library.retire');
+    Route::post('/library/{item}/pin', [LibraryController::class, 'pin'])->whereNumber('item')->name('library.pin');
+    Route::delete('/library/{item}/pin', [LibraryController::class, 'pin'])->whereNumber('item')->name('library.unpin');
+    Route::post('/library/{item}/share', [LibraryController::class, 'share'])->whereNumber('item')->middleware('sales.write')->name('library.share');
 
     // Visit plans: week plan, approval, check-in (sections 14 and 23.7)
     Route::get('/visit-plans', [VisitPlanController::class, 'index'])->name('visit-plans.index');

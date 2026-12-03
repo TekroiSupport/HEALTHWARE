@@ -42,6 +42,8 @@ enum LookupList: string
     case ToumaiSurveyItem = 'toumai_survey_item';
     case UnplannedVisitReason = 'unplanned_visit_reason';
     case VisitPurpose = 'visit_purpose';
+    case LibraryType = 'library_type';
+    case Language = 'language';
 
     public const OTHER = 'OTHER';
 
@@ -163,6 +165,15 @@ enum LookupList: string
             self::UnplannedVisitReason => [ // a visit outside the approved week plan, as in the prototype
                 'CUSTOMER_CALLED' => 'Customer called', 'NEARBY' => 'Nearby', 'SERVICE_LEAD' => 'Service lead',
                 'MANAGER_ASKED' => 'Manager asked', self::OTHER => 'Other',
+            ],
+            self::LibraryType => [ // codes fixed by LibraryAccess (who sees what); labels as in the prototype
+                'BROCHURE' => 'Brochure', 'SPEC_SHEET' => 'Spec sheet', 'CLINICAL_PAPER' => 'Clinical paper', 'COMPETITOR_SHEET' => 'Competitor sheet',
+                'DEMO_VIDEO' => 'Demo video', 'PRICE_LIST' => 'Price list', 'TRAINING' => 'Training', 'TENDER_TEMPLATE' => 'Tender template',
+                'DEALER_PRICE_LIST' => 'Dealer price list',
+            ],
+            self::Language => [
+                'EN' => 'English', 'HI' => 'Hindi', 'TE' => 'Telugu', 'TA' => 'Tamil', 'KN' => 'Kannada', 'ML' => 'Malayalam',
+                'MR' => 'Marathi', 'BN' => 'Bengali', 'GU' => 'Gujarati',
             ],
             self::VisitPurpose => [ // the week plan's purposes, as in the prototype
                 'FOLLOW_UP' => 'Follow-up', 'PROSPECTING' => 'Prospecting', 'TENDER_PRE_BID' => 'Tender pre-bid',
