@@ -66,7 +66,8 @@ class EndUserPo extends Model
     {
         $query->where('end_user_pos.company', $user->company);
         if ($user->role === Role::Dealer) {
-            $query->whereRaw('1 = 0');
+            // a dealer sees its own, whoever raised them (section 12)
+            $query->where('end_user_pos.dealer_card_code', $user->dealer_card_code ?? '');
 
             return;
         }

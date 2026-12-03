@@ -22,8 +22,11 @@ use Throwable;
  */
 class SerialController extends Controller
 {
-    /** Roles that allocate serials and record installations. */
+    /** Roles that record installations. */
     private const WORKERS = [Role::Exec, Role::Rm, Role::Nsm, Role::Support];
+
+    /** Roles that give serials to end users: also the dealer, who knows where each unit went. */
+    private const ALLOCATORS = [...self::WORKERS, Role::Dealer];
 
     public function __construct(private readonly Serials $serials) {}
 
@@ -42,7 +45,7 @@ class SerialController extends Controller
     public static function panel(User $user, DealerOrder|OrderRequest $order): array
     {
         if ($order->orderNumber() === null) {
-            return ['units' => [], 'sapError' => null, 'ready' => false, 'canWork' => false, 'endUserLines' => []];
+            return ['units' => [], 'sapError' => null, 'ready' => false, 'canWork' => false, 'canInstall' => false, 'endUserLines' => []];
         }
         try {
             $units = app(Serials::class)->forOrder($order);
@@ -56,7 +59,8 @@ class SerialController extends Controller
             'units' => $units,
             'sapError' => $error,
             'ready' => true,
-            'canWork' => in_array($user->role, self::WORKERS, true),
+            'canWork' => in_array($user->role, self::ALLOCATORS, true),
+            'canInstall' => in_array($user->role, self::WORKERS, true),
             // the end-user PO lines a dealer order serves, by item
             'endUserLines' => $order instanceof DealerOrder ? $order->lines()->with('links.poLine.po')->get()
                 ->flatMap(fn ($l) => $l->links->map(fn ($k) => ['id' => $k->poLine->id, 'item' => $l->item_code,
@@ -67,7 +71,7 @@ class SerialController extends Controller
 
     public function allocate(Request $request, int $order, int $card): RedirectResponse
     {
-        $this->mustWork($request->user());
+        abort_unless(in_array($request->user()->role, self::ALLOCATORS, true), 403);
         $data = $request->validate(['end_user_po_line_id' => ['required', 'integer']]);
         $this->serials->allocate($request->user(), DealerOrder::query()->visibleTo($request->user())->findOrFail($order), $card, (int) $data['end_user_po_line_id']);
 
@@ -76,7 +80,7 @@ class SerialController extends Controller
 
     public function unallocate(Request $request, int $allocation): RedirectResponse
     {
-        $this->mustWork($request->user());
+        abort_unless(in_array($request->user()->role, self::ALLOCATORS, true), 403);
         $a = SerialAllocation::findOrFail($allocation);
         DealerOrder::query()->visibleTo($request->user())->findOrFail($a->dealer_order_id);
         $this->serials->unallocate($a);

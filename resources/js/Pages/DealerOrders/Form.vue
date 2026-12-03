@@ -11,10 +11,11 @@ const props = defineProps({
     opportunity: { type: Object, default: null },
     dealers: { type: Array, required: true },
     seesMsp: { type: Boolean, required: true },
+    ownPrices: { type: Boolean, default: false },
 });
 
 const form = useForm({
-    dealer_card_code: props.order?.dealer ?? '',
+    dealer_card_code: props.order?.dealer ?? (props.dealers.length === 1 ? props.dealers[0].code : ''),
     opportunity_id: props.opportunity?.id ?? null,
     po_number: props.order?.poNumber ?? '',
     po_date: props.order?.poDate ?? localDate(),
@@ -27,7 +28,7 @@ const total = computed(() => form.lines.reduce((t, l) => t + (parseFloat(l.quant
 const lineError = (i, f) => form.errors[`lines.${i}.${f}`];
 function add(item) {
     if (form.lines.some((l) => l.item_code === item.itemCode)) return;
-    form.lines.push({ ...item, item_code: item.itemCode, quantity: 1, unit_price: '', end_user_price: '' });
+    form.lines.push({ ...item, item_code: item.itemCode, quantity: 1, unit_price: props.ownPrices ? (item.dealerPrice ?? '') : '', end_user_price: '' });
 }
 function submit() {
     const url = props.order ? `/dealer-orders/${props.order.id}` : '/dealer-orders';
@@ -50,14 +51,14 @@ function submit() {
 
     <form class="mt-6 max-w-5xl space-y-6" novalidate @submit.prevent="submit">
         <section class="grid gap-4 rounded-xl border border-line bg-card p-4 sm:grid-cols-2">
-            <Field v-if="!order" id="dealer_card_code" label="Dealer" :error="form.errors.dealer_card_code" required class="sm:col-span-2">
+            <Field v-if="!order && !ownPrices" id="dealer_card_code" label="Dealer" :error="form.errors.dealer_card_code" required class="sm:col-span-2">
                 <select id="dealer_card_code" v-model="form.dealer_card_code" :class="input">
                     <option value="" disabled>Choose…</option>
                     <option v-for="d in dealers" :key="d.code" :value="d.code">{{ d.label }}</option>
                 </select>
             </Field>
-            <p v-else class="sm:col-span-2"><span class="text-muted">Dealer:</span> {{ order.dealerName }}</p>
-            <p v-if="!order && !dealers.length" class="text-sm text-bad sm:col-span-2">No dealers yet: the list comes from SAP with the hourly customer sync.</p>
+            <p v-else-if="order" class="sm:col-span-2"><span class="text-muted">Dealer:</span> {{ order.dealerName }}</p>
+            <p v-if="!order && !ownPrices && !dealers.length" class="text-sm text-bad sm:col-span-2">No dealers yet: the list comes from SAP with the hourly customer sync.</p>
             <Field id="po_number" label="Dealer PO number" :error="form.errors.po_number" required>
                 <input id="po_number" v-model="form.po_number" maxlength="60" :class="input" />
             </Field>
@@ -88,8 +89,9 @@ function submit() {
                         <p v-if="lineError(i, 'quantity')" class="text-sm text-bad">{{ lineError(i, 'quantity') }}</p>
                     </div>
                     <div>
-                        <label :for="`p-${i}`" class="text-xs text-muted">Dealer price (₹)</label>
-                        <input :id="`p-${i}`" v-model="l.unit_price" type="number" min="0" step="0.01" :class="input" />
+                        <label :for="`p-${i}`" class="text-xs text-muted">{{ ownPrices ? 'Your price (₹)' : 'Dealer price (₹)' }}</label>
+                        <input v-if="!ownPrices" :id="`p-${i}`" v-model="l.unit_price" type="number" min="0" step="0.01" :class="input" />
+                        <p v-else :id="`p-${i}`" class="py-1.5 font-medium">{{ l.unit_price === '' || l.unit_price === null ? 'Not set: ask Healthware' : money(l.unit_price) }}</p>
                         <p v-if="seesMsp && l.msp && parseFloat(l.unit_price) < l.msp" class="text-xs text-bad">Below MSP: the NSM approves</p>
                         <p v-if="lineError(i, 'unit_price')" class="text-sm text-bad">{{ lineError(i, 'unit_price') }}</p>
                     </div>

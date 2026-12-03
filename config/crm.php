@@ -54,5 +54,9 @@ return [
     // HWPL's SAP customer group of dealers ("Dealer"): the dealers a dealer order can be for (section 12).
     'sap_dealer_group' => (int) env('CRM_SAP_DEALER_GROUP', 104),
 
+    // SAP price lists that hold dealer prices [decision D27]. A dealer on any other list (most are on
+    // "GI Equipment Buying Price", HWPL's own buying price) sees no prices until HWPL sets one.
+    'dealer_price_lists' => array_values(array_filter(array_map('trim', explode(',', (string) env('CRM_DEALER_PRICE_LISTS', 'RW Dealer PL'))))),
+
     'credit_hold_overdue_days' => (int) env('CRM_CREDIT_HOLD_OVERDUE_DAYS', 90),
 ];

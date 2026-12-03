@@ -42,6 +42,9 @@ class FakeSapCatalog extends SapCatalog
     /** @var list<array{code: int, name: string}> */
     public array $terms = [['code' => 1, 'name' => '100% Adv.'], ['code' => 22, 'name' => '30 Days from the date of Invoice']];
 
+    /** @var array<string, array{number: int, name: string}> card code => price list */
+    public array $partnerLists = [];
+
     /** @var array<string, array{type: string, bill: string|null, ship: string|null}> card code => header */
     public array $headers = [];
 
@@ -142,5 +145,14 @@ class FakeSapCatalog extends SapCatalog
         }
 
         return $this->headers[$cardCode] ?? null;
+    }
+
+    public function partnerPriceList(string $cardCode): ?array
+    {
+        if ($this->broken) {
+            throw new RuntimeException('Login failed for user crm_read.');
+        }
+
+        return $this->partnerLists[$cardCode] ?? null;
     }
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthCard from '../../Layouts/AuthCard.vue';
 
 const form = useForm({ email: '', password: '' });
@@ -47,6 +47,7 @@ function submit() {
             >
                 Continue
             </button>
+            <p class="text-sm text-muted">Dealers: <Link href="/dealer/login" class="underline">sign in here</Link>.</p>
         </form>
     </AuthCard>
 </template>

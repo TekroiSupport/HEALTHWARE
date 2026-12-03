@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Domain\Identity\MobileNumber;
+use App\Domain\Identity\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureTwoFactorPassed;
 use App\Models\User;
@@ -46,7 +47,7 @@ class LoginController extends Controller
             ]);
         }
 
-        // Dealers sign in through their own portal (section 3.4), never here.
+        // Dealers sign in on their own page with a code to their mobile (section 3.4), never here.
         $ok = Auth::validate([
             'email' => $data['email'],
             'password' => $data['password'],
@@ -87,10 +88,11 @@ class LoginController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
+        $dealer = $request->user()?->role === Role::Dealer;
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route($dealer ? 'dealer.login' : 'login');
     }
 }

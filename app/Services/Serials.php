@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Domain\Dealers\DealerOrderRules;
 use App\Domain\Dealers\SerialRules;
+use App\Domain\Identity\Role;
 use App\Domain\Posting\QueueStatus;
 use App\Models\Account;
 use App\Models\DealerOrder;
@@ -193,7 +194,9 @@ final class Serials
         }
         $unitsByOrder = collect($units)->groupBy('order');
 
-        $chains = $dealerOrders->map(fn (DealerOrder $o) => $this->dealerChain($o, $unitsByOrder->get($this->orderEntry($o) ?? -1, collect())))
+        // a dealer does not see Healthware's opportunity or quotation behind its order
+        $internal = $user->role !== Role::Dealer;
+        $chains = $dealerOrders->map(fn (DealerOrder $o) => $this->dealerChain($o, $unitsByOrder->get($this->orderEntry($o) ?? -1, collect()), $internal))
             ->concat($directOrders->map(fn (OrderRequest $r) => $this->directChain($r, $unitsByOrder->get($this->orderEntry($r) ?? -1, collect()))))
             ->values()->all();
 
@@ -211,17 +214,17 @@ final class Serials
      * @param  Collection<int, array<string, mixed>>  $units
      * @return array<string, mixed>
      */
-    private function dealerChain(DealerOrder $o, Collection $units): array
+    private function dealerChain(DealerOrder $o, Collection $units, bool $internal): array
     {
         $pos = $o->lines->flatMap(fn ($l) => $l->links->map(fn ($k) => $k->poLine->po))->unique('id')->values();
-        $pi = $o->opportunity ? QuoteVersion::where('opportunity_id', $o->opportunity_id)->where('category', 'PI')->latest('version')->first() : null;
+        $pi = $o->opportunity && $internal ? QuoteVersion::where('opportunity_id', $o->opportunity_id)->where('category', 'PI')->latest('version')->first() : null;
         $prices = $o->lines->keyBy('item_code');
 
         return [
             'kind' => 'dealer',
             'title' => "Dealer order {$o->reference()} · {$o->dealer_name}",
             'link' => "/dealer-orders/{$o->id}",
-            'opportunity' => $o->opportunity ? ['id' => $o->opportunity->id, 'title' => $o->opportunity->title] : null,
+            'opportunity' => $o->opportunity && $internal ? ['id' => $o->opportunity->id, 'title' => $o->opportunity->title] : null,
             'quotation' => $pi ? ['id' => $pi->id, 'label' => "{$pi->quote_no} v{$pi->version}"] : null,
             'dealerPo' => $o->po_number,
             'endUserPos' => $pos->map(fn (EndUserPo $p) => ['id' => $p->id, 'ref' => $p->reference(), 'poNumber' => $p->po_number, 'organisation' => $p->organisation])->all(),

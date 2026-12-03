@@ -56,6 +56,11 @@ final class DealerOrders
      */
     public function create(User $by, array $data, array $lines, UploadedFile $file): DealerOrder
     {
+        if ($by->role === Role::Dealer) {
+            // a dealer orders for itself, at its own prices (section 12, D27)
+            $data = [...$data, 'dealer_card_code' => (string) $by->dealer_card_code, 'opportunity_id' => null];
+            $lines = $this->withDealerPrices($by, $lines);
+        }
         $dealer = $this->dealer($by, $data['dealer_card_code']);
         $this->checkOpportunity($by, $data['opportunity_id'] ?? null);
         $rows = $this->checkedLines($lines);
@@ -93,6 +98,9 @@ final class DealerOrders
     {
         if (! DealerOrderRules::editable($o->status) || $o->owner_id !== $by->id) {
             throw ValidationException::withMessages(['lines' => 'Only the person who raised it changes an order returned for correction.']);
+        }
+        if ($by->role === Role::Dealer) {
+            $lines = $this->withDealerPrices($by, $lines);
         }
         $rows = $this->checkedLines($lines);
         $linked = DealerOrderLink::whereIn('dealer_order_line_id', $o->lines()->pluck('id'))->with('orderLine:id,item_code')->get()
@@ -186,6 +194,9 @@ final class DealerOrders
      */
     public function createEndUserPo(User $by, array $data, array $lines, UploadedFile $file): EndUserPo
     {
+        if ($by->role === Role::Dealer) {
+            $data = [...$data, 'dealer_card_code' => (string) $by->dealer_card_code, 'opportunity_id' => null, 'account_id' => null];
+        }
         $dealer = $this->dealer($by, $data['dealer_card_code']);
         $opportunity = $this->checkOpportunity($by, $data['opportunity_id'] ?? null);
         $items = SapItem::whereIn('item_code', array_column($lines, 'item_code'))->where('active', true)->get()->keyBy('item_code');
@@ -325,6 +336,29 @@ final class DealerOrders
         }
 
         return OrderRules::overdue($invoices, now()->toDateString(), (int) config('crm.credit_hold_overdue_days'));
+    }
+
+    /**
+     * A dealer's lines priced from its SAP dealer price list: a dealer cannot type its own price.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    private function withDealerPrices(User $by, array $lines): array
+    {
+        try {
+            $prices = app(DealerPrices::class)->prices((string) $by->dealer_card_code, array_column($lines, 'item_code'));
+        } catch (Throwable) {
+            throw ValidationException::withMessages(['lines' => 'Your prices could not be read from SAP just now. Try again in a few minutes.']);
+        }
+        foreach (array_values($lines) as $i => $l) {
+            if (! isset($prices[$l['item_code']])) {
+                throw ValidationException::withMessages(["lines.{$i}.item_code" => 'Healthware has not set your price for this item. Ask your Healthware contact.']);
+            }
+            $lines[$i]['unit_price'] = $prices[$l['item_code']];
+        }
+
+        return array_values($lines);
     }
 
     private function dealer(User $by, string $code): SapPartner

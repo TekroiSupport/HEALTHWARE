@@ -8,17 +8,18 @@ defineProps({
     waiting: { type: Array, required: true },
     endUserPos: { type: Array, required: true },
     canRaise: { type: Boolean, required: true },
+    portal: { type: Boolean, default: false },
 });
 const tab = ref('orders');
 const tabClass = (t) => (tab.value === t ? 'border-brand font-semibold text-brand' : 'border-transparent text-muted');
 </script>
 
 <template>
-    <Head title="Dealer orders" />
+    <Head :title="portal ? 'Orders & end-user POs' : 'Dealer orders'" />
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-semibold">Dealer orders</h1>
+        <h1 class="text-2xl font-semibold">{{ portal ? 'Orders & end-user POs' : 'Dealer orders' }}</h1>
         <div v-if="canRaise" class="flex flex-wrap gap-2">
-            <Link href="/dealer-orders/new" class="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-ink">+ Dealer order</Link>
+            <Link href="/dealer-orders/new" class="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-ink">{{ portal ? '+ New order' : '+ Dealer order' }}</Link>
             <Link href="/end-user-pos/new" class="rounded-lg border border-line bg-card px-3 py-2 text-sm">+ End-user PO</Link>
         </div>
     </div>

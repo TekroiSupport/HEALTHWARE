@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domain\Identity\Role;
+use App\Models\SapPartner;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -44,16 +45,33 @@ class CreateUserCommandTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'e@example.com']);
     }
 
-    public function test_refuses_unknown_roles_dealers_duplicates_and_missing_managers(): void
+    public function test_refuses_unknown_roles_dealers_without_a_dealer_duplicates_and_missing_managers(): void
     {
         $this->artisan('crm:create-user', ['email' => 'a@example.com', 'name' => 'A', 'role' => 'BOSS', 'mobile' => '9848010007'])->assertFailed();
-        $this->artisan('crm:create-user', ['email' => 'a@example.com', 'name' => 'A', 'role' => 'DEALER', 'mobile' => '9848010008'])->assertFailed();
+        $this->artisan('crm:create-user', ['email' => 'a@example.com', 'name' => 'A', 'role' => 'DEALER', 'mobile' => '9848010008'])
+            ->expectsOutput('A dealer user needs --dealer with the SAP code of an active customer of the Dealer group (synced hourly).')->assertFailed();
         $this->artisan('crm:create-user', ['email' => 'a@example.com', 'name' => 'A', 'role' => 'FIN', '--manager' => 'nobody@example.com', 'mobile' => '9848010009'])
             ->expectsOutput('No user has the manager email nobody@example.com.')
             ->assertFailed();
 
         $this->artisan('crm:create-user', ['email' => 'a@example.com', 'name' => 'A', 'role' => 'ADMIN', 'mobile' => '9848010010'])->assertSuccessful();
         $this->artisan('crm:create-user', ['email' => 'a@example.com', 'name' => 'A', 'role' => 'ADMIN', 'mobile' => '9848010011'])->assertFailed();
+    }
+
+    public function test_creates_a_dealer_user_for_a_sap_dealer_under_an_rm(): void
+    {
+        SapPartner::create(['card_code' => 'C07554', 'name' => 'North East Meditech', 'card_type' => 'C', 'group_code' => 104]);
+        SapPartner::create(['card_code' => 'C00087', 'name' => 'A hospital', 'card_type' => 'C', 'group_code' => 106]);
+        $nsm = User::factory()->role(Role::Nsm)->create(['email' => 'nsm2@example.com']);
+        User::factory()->role(Role::Rm)->create(['email' => 'rm2@example.com', 'manager_id' => $nsm->id]);
+        $args = ['email' => 'd@example.com', 'name' => 'Dealer Desk', 'role' => 'DEALER', 'mobile' => '9848010030', '--manager' => 'rm2@example.com'];
+
+        $this->artisan('crm:create-user', [...$args, '--dealer' => 'C00087'])->assertFailed();   // not a dealer
+        $this->artisan('crm:create-user', [...$args, '--dealer' => 'C07554', '--manager' => null])->expectsOutput('Dealer must report to a Regional Manager.')->assertFailed();
+        $this->artisan('crm:create-user', ['email' => 'x@example.com', 'name' => 'X', 'role' => 'ADMIN', 'mobile' => '9848010031', '--dealer' => 'C07554'])
+            ->expectsOutput('--dealer is only for DEALER users.')->assertFailed();
+        $this->artisan('crm:create-user', [...$args, '--dealer' => 'C07554'])->expectsOutput('Created Dealer Desk (Dealer for North East Meditech).')->assertSuccessful();
+        $this->assertDatabaseHas('users', ['email' => 'd@example.com', 'role' => 'DEALER', 'dealer_card_code' => 'C07554']);
     }
 
     public function test_mobile_must_be_an_indian_mobile_and_unique(): void

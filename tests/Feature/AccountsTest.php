@@ -109,7 +109,8 @@ class AccountsTest extends TestCase
         $this->assertSame(['Apollo Chennai', 'Meridian', 'Sunrise'], $this->listed($this->rmSouth));
         $this->assertSame(['Apollo Chennai', 'Meridian', 'Ruby Hall', 'Sunrise'], $this->listed($this->nsm));
         $this->assertSame(['Apollo Chennai', 'Meridian', 'Ruby Hall', 'Sunrise'], $this->listed(User::factory()->role(Role::Admin)->create()));
-        $this->assertSame([], $this->listed(User::factory()->role(Role::Dealer)->create()));
+        // a dealer is kept in the dealer portal: accounts are refused, not merely empty
+        $this->as(User::factory()->role(Role::Dealer)->create())->get('/accounts')->assertForbidden();
     }
 
     public function test_another_teams_account_is_not_found(): void

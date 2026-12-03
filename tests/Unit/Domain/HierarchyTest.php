@@ -57,6 +57,13 @@ class HierarchyTest extends TestCase
         $this->assertSame('Clinical Apps must report to a Regional Manager.', Hierarchy::managerProblem(13, Role::ClinicalApps, null, null, $this->org()));
     }
 
+    public function test_a_dealer_reports_to_the_rm_who_looks_after_it(): void
+    {
+        $this->assertNull(Hierarchy::managerProblem(0, Role::Dealer, 20, Role::Rm, $this->org()));
+        $this->assertSame('Dealer must report to a Regional Manager.', Hierarchy::managerProblem(0, Role::Dealer, null, null, $this->org()));
+        $this->assertSame('Dealer must report to a Regional Manager.', Hierarchy::managerProblem(0, Role::Dealer, 11, Role::Exec, $this->org()));
+    }
+
     public function test_rm_must_report_to_the_nsm(): void
     {
         $org = $this->org();

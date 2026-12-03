@@ -66,7 +66,7 @@ function saveInstall(u) {
                     </template>
                     <span v-else class="text-muted">With the dealer · no end-user PO linked for this item</span>
                 </div>
-                <button v-if="panel.canWork && !u.installed && open !== u.card && (!dealer || u.allocation)" type="button" class="font-medium text-brand underline" @click="startInstall(u)">Record installation</button>
+                <button v-if="panel.canInstall && !u.installed && open !== u.card && (!dealer || u.allocation)" type="button" class="font-medium text-brand underline" @click="startInstall(u)">Record installation</button>
                 <form v-if="open === u.card" class="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-2" novalidate @submit.prevent="saveInstall(u)">
                     <label class="grid gap-1"><span class="text-xs text-muted">Installed on</span>
                         <input v-model="install.installed_on" type="date" :max="localDate()" :class="input" /></label>
