@@ -99,4 +99,7 @@ return [
     'follow_up_days_late' => (int) env('CRM_FOLLOW_UP_DAYS_LATE', 7),
     'follow_up_escalate_days' => (int) env('CRM_FOLLOW_UP_ESCALATE_DAYS', 2),
     'follow_up_max_per_run' => (int) env('CRM_FOLLOW_UP_MAX_PER_RUN', 300),
+
+    /* The daily digest goes out at this time each morning (docs/SPEC.md section 17). */
+    'digest_time' => env('CRM_DIGEST_TIME', '07:30'),
 ];

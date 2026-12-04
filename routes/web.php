@@ -86,6 +86,7 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
         Route::post('/follow-ups/{draft}/dismiss', [FollowUpController::class, 'dismiss'])->whereNumber('draft')->name('follow-ups.dismiss');
     });
     Route::put('/my-notifications', [MyNotificationsController::class, 'update'])->name('my-notifications.update');
+    Route::put('/my-notifications/digest', [MyNotificationsController::class, 'digest'])->name('my-notifications.digest');
 
     // The field app's Today and Sync, offline (section 14)
     Route::get('/today', [TodayController::class, 'index'])->name('today.index');

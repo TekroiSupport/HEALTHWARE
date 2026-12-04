@@ -75,7 +75,7 @@ final class FieldPack
      *
      * @return array{quotes: int, plans: list<array<string, mixed>>}
      */
-    private function waiting(User $user): array
+    public function waiting(User $user): array
     {
         if (! $user->role->maySell()) {
             return ['quotes' => 0, 'plans' => [], 'followUps' => 0];

@@ -29,6 +29,8 @@ class HomeController extends Controller
                 ->map(fn ($n) => ['id' => $n->id, 'title' => $n->data['title'] ?? '', 'body' => $n->data['body'] ?? '', 'at' => $n->created_at->diffForHumans()]),
             ...self::today($user),
             'dashboard' => $kind,
+            // the daily digest switch, as in the prototype's "Daily digest · on"
+            'digest' => $user->role->maySell() ? (bool) $user->digest : null,
             'period' => $period,
             'periods' => $periods,
             'crm' => $kind === null ? null : $dashboards->crm($user, $period),

@@ -32,3 +32,6 @@ Schedule::command('crm:tender-reminders')->dailyAt('08:05')->timezone(config('ap
 
 // follow-up drafts for quiet leads and opportunities, before the day starts (docs/SPEC.md section 14)
 Schedule::command('crm:draft-follow-ups')->dailyAt('03:10')->timezone(config('app.timezone'))->withoutOverlapping();
+
+// the daily digest (docs/SPEC.md section 17; prototype "Daily digest · 07:30")
+Schedule::command('crm:send-digests')->dailyAt(config('crm.digest_time'))->timezone(config('app.timezone'))->withoutOverlapping();
