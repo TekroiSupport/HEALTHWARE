@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Anthropic\Client as AnthropicClient;
+use App\Ai\ClaudeJson;
 use App\Ai\ClaudeWriter;
 use App\Ai\FollowUpWriter;
 use App\Domain\Identity\Role;
@@ -214,7 +215,7 @@ class FollowUpsTest extends TestCase
     public function test_the_claude_writer_falls_back_when_the_ai_cannot_be_reached(): void
     {
         $client = new AnthropicClient(apiKey: 'test', baseUrl: 'http://127.0.0.1:9', requestOptions: ['timeout' => 2.0, 'maxRetries' => 0]);
-        $writer = new ClaudeWriter($client, 'claude-opus-5-5');
+        $writer = new ClaudeWriter(new ClaudeJson($client, 'claude-opus-5-5'));
         $this->assertTrue($writer->isAi());
         $this->assertNull($writer->write('whatsapp', ['Customer' => 'Dr. K']));
     }

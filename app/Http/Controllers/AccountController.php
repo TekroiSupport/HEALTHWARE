@@ -17,6 +17,7 @@ use App\Models\SapPartner;
 use App\Models\User;
 use App\Sap\DocumentType;
 use App\Sap\SapAccountFinancials;
+use App\Services\AccountSummaries;
 use App\Services\Territory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -155,6 +156,8 @@ class AccountController extends Controller
 
         return Inertia::render('Accounts/Show', [
             'activities' => ActivityController::panel($request->user(), 'account_id', $a->id),
+            // the Account 360 summary (section 17), after the page shows
+            'summary' => Inertia::defer(fn () => app(AccountSummaries::class)->for($request->user(), $a), 'summary'),
             'sap' => $this->sapPanel($request->user(), $a),
             // read live from SAP only when the Financials tab asks for it
             'financials' => Inertia::optional(fn () => $a->sap_card_code === null ? null : $this->financials($a->sap_card_code)),
@@ -279,6 +282,16 @@ class AccountController extends Controller
     /**
      * An account the user may see, or 404 (never 403, so other teams' ids reveal nothing).
      */
+    /**
+     * A new Account 360 summary, written by the AI when it is on (section 17).
+     */
+    public function summarise(Request $request, int $account, AccountSummaries $summaries): RedirectResponse
+    {
+        $summaries->for($request->user(), $this->visible($request, $account), refresh: true);
+
+        return back();
+    }
+
     private function visible(Request $request, int $id): Account
     {
         return Account::query()->visibleTo($request->user())->findOrFail($id);

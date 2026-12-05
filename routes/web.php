@@ -202,6 +202,7 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     // Accounts (docs/SPEC.md section 8.1)
     Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
     Route::get('/accounts/{account}', [AccountController::class, 'show'])->whereNumber('account')->name('accounts.show');
+    Route::post('/accounts/{account}/summary', [AccountController::class, 'summarise'])->whereNumber('account')->middleware('throttle:20,1')->name('accounts.summary');
     Route::middleware('sales.write')->group(function () {
         Route::get('/accounts/new', [AccountController::class, 'create'])->name('accounts.create');
         Route::post('/accounts', [AccountController::class, 'store'])->name('accounts.store');

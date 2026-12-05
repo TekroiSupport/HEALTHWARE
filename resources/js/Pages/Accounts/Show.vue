@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AccountFinancials from '../../Components/AccountFinancials.vue';
+import AccountSummaryCard from '../../Components/AccountSummaryCard.vue';
 import ActivityPanel from '../../Components/ActivityPanel.vue';
 import ConsentBadges from '../../Components/ConsentBadges.vue';
 import Field from '../../Components/Field.vue';
@@ -18,6 +19,7 @@ const props = defineProps({
     activities: { type: Object, required: true },
     sap: { type: Object, required: true },
     financials: { type: Object, default: null },
+    summary: { type: Object, default: undefined },
 });
 
 const page = usePage();
@@ -241,7 +243,8 @@ const facts = computed(() => [
         This section arrives with {{ comesWith[tab] }}.
     </div>
 
-    <div v-else class="mt-6 grid gap-6 lg:grid-cols-3">
+    <AccountSummaryCard v-if="tab === 'overview'" :account-id="account.id" :summary="summary" />
+    <div v-if="tab === 'overview'" class="mt-6 grid gap-6 lg:grid-cols-3">
         <section class="space-y-6 lg:col-span-2">
             <div class="grid grid-cols-3 gap-3">
                 <div v-for="[label, value] in facts" :key="label" class="rounded-xl border border-line bg-card p-4">

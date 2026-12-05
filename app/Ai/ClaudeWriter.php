@@ -2,12 +2,6 @@
 
 namespace App\Ai;
 
-use Anthropic\Beta\Messages\BetaJSONOutputFormat;
-use Anthropic\Beta\Messages\BetaOutputConfig;
-use Anthropic\Client;
-use Anthropic\Core\Exceptions\APIException;
-use Illuminate\Support\Facades\Log;
-
 /**
  * Follow-up drafts written by Claude (AI_DRIVER=anthropic). Only the draft's facts are sent:
  * what the Exec may see anyway, never MSP, cost or margin (section 17). Any failure or refusal
@@ -25,47 +19,19 @@ class ClaudeWriter implements FollowUpWriter
         Sign off with the executive's name and "Healthware" where a sign-off is used.
         TXT;
 
-    public function __construct(private readonly Client $client, private readonly string $model) {}
+    public function __construct(private readonly ClaudeJson $claude) {}
 
     public function write(string $kind, array $facts): ?array
     {
         $lines = implode("\n", array_map(fn ($k, $v) => "{$k}: {$v}", array_keys($facts), $facts));
-        try {
-            $response = $this->client->beta->messages->create(
-                maxTokens: 4000,
-                model: $this->model,
-                system: self::SYSTEM,
-                messages: [['role' => 'user', 'content' => "Draft this follow-up.\n\n{$lines}"]],
-                outputConfig: BetaOutputConfig::with(
-                    effort: 'low',
-                    format: BetaJSONOutputFormat::with(schema: [
-                        'type' => 'object',
-                        'properties' => ['subject' => ['type' => 'string'], 'message' => ['type' => 'string']],
-                        'required' => ['subject', 'message'],
-                        'additionalProperties' => false,
-                    ]),
-                ),
-                // on a policy decline the API retries on its default fallback model
-                fallbacks: 'default',
-                betas: ['server-side-fallback-2026-07-01'],
-            );
-        } catch (APIException $e) {
-            Log::warning('AI follow-up draft failed: '.$e->getMessage());
+        $data = $this->claude->ask(self::SYSTEM, "Draft this follow-up.\n\n{$lines}", [
+            'type' => 'object',
+            'properties' => ['subject' => ['type' => 'string'], 'message' => ['type' => 'string']],
+            'required' => ['subject', 'message'],
+            'additionalProperties' => false,
+        ], 'follow-up draft');
 
-            return null;
-        }
-        if ($response->stopReason !== 'end_turn') {
-            return null;
-        }
-        foreach ($response->content as $block) {
-            if ($block->type === 'text') {
-                $data = json_decode($block->text, true);
-
-                return is_array($data) ? ['subject' => $data['subject'] ?? null, 'message' => $data['message'] ?? null] : null;
-            }
-        }
-
-        return null;
+        return $data === null ? null : ['subject' => $data['subject'] ?? null, 'message' => $data['message'] ?? null];
     }
 
     public function isAi(): bool
