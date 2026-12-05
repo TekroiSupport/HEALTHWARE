@@ -38,3 +38,6 @@ Schedule::command('crm:send-digests')->dailyAt(config('crm.digest_time'))->timez
 
 // the CRM's postings against SAP, each night (docs/SPEC.md section 6)
 Schedule::command('crm:reconcile')->dailyAt('02:40')->timezone(config('app.timezone'))->withoutOverlapping();
+
+// postings to SAP left behind by a stopped worker are posted again (docs/SPEC.md section 6)
+Schedule::command('crm:queue-sweep')->everyFiveMinutes()->withoutOverlapping();

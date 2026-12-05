@@ -98,6 +98,9 @@ class TendersTest extends TestCase
         $this->capture($this->exec, ['reference' => 'X1', 'account_id' => $this->ruby->id])->assertNotFound();
         $this->capture($this->exec, ['reference' => 'X2', 'owner_id' => $this->execPune->id])->assertStatus(422);
         $this->capture($this->exec, ['reference' => 'X3', 'portal' => 'EBAY'])->assertSessionHasErrors('portal');
+        // national roles outside sales read tenders but do not work them
+        $warehouse = User::factory()->role(Role::Warehouse)->create();
+        $this->as($warehouse)->post("/tenders/{$t->id}/recommend", ['recommendation' => 'GO', 'reason' => 'x'])->assertForbidden();
         $this->capture($this->admin, ['reference' => 'X4'])->assertForbidden();
         $this->capture($this->rm, ['reference' => 'X5', 'owner_id' => $this->exec->id])->assertSessionHasNoErrors();
         $this->assertSame($this->exec->id, $this->tender()->owner_id);

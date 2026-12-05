@@ -62,17 +62,33 @@ php artisan sap:preflight
 ```
 
 ```bash
+php artisan optimize
+```
+
+```bash
 php artisan queue:restart
 ```
 
-`composer install` and the build bring in new packages and screens. `migrate` applies every database change since the last deploy, in order, so a first deploy after many merged pull requests needs nothing more. `crm:seed-lookups` adds new dropdown values and never changes values Admin edited.
+`composer install` and the build bring in new packages and screens. `migrate` applies every database change since the last deploy, in order, so a first deploy after many merged pull requests needs nothing more. `crm:seed-lookups` adds new dropdown values and never changes values Admin edited. `optimize` caches the settings and routes; after any change to `.env`, run it again.
 
 ### Once, on the first deploy
 
-1. `.env` from `.env.example`: database, SAP (SQL read and Service Layer), SMS, mail, WhatsApp. Then `php artisan key:generate`.
-2. Two services:
-   - `php artisan queue:work`: posts to SAP and sends notifications;
-   - `php artisan schedule:work` (or `schedule:run` every minute): SAP syncs, reminders, escalations, the forecast freeze, report push, fit scores, tender reminders, follow-up drafts, the daily digest and the nightly check against SAP.
+Before anything else, the server needs:
+
+- PHP 8.3 with the extensions `pdo_sqlsrv` and `sqlsrv` (and Microsoft ODBC Driver 18 for SQL Server), `mbstring`, `openssl`, `curl`, `fileinfo`, `zip`, `intl`, `bcmath`; `upload_max_filesize` and `post_max_size` at least `CRM_LIBRARY_MAX_MB`;
+- Node 22 for the build; Composer;
+- `storage/` and `bootstrap/cache` writable by the web server and the services;
+- a daily backup of the CRM database and of `storage/app/private` (PAN and GST copies, purchase orders, installation reports, PCPNDT papers, Library files).
+
+1. `.env` from `.env.example`, then `php artisan key:generate`. For production, in particular:
+   - `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `APP_URL=https://<crm address>`, `SESSION_SECURE_COOKIE=true`, `INERTIA_DEVTOOLS_ENABLED=false`;
+   - the CRM database, SAP (SQL read and Service Layer);
+   - mail: `MAIL_MAILER=smtp` and the server's details (the `log` mailer does not send: messages fail and say so);
+   - SMS for sign-in codes [D19]: with `SMS_DRIVER=log` nobody can sign in in production, on purpose, since codes in the log would let anyone who reads it sign in. Only for a trial before any real user, `SMS_LOG_IN_PRODUCTION=true`;
+   - WhatsApp [D14] and AI [D28] as in steps 7 and 8.
+2. Two services that restart on failure and at boot (a Windows service or systemd unit):
+   - `php artisan queue:work --timeout=170 --tries=1`: posts to SAP and sends messages. `DB_QUEUE_RETRY_AFTER=200` must stay above the timeout;
+   - `php artisan schedule:work` (or `php artisan schedule:run` every minute from Task Scheduler or cron): SAP syncs, reminders, escalations, the forecast freeze, report push, fit scores, tender reminders, follow-up drafts, the daily digest, the nightly check against SAP and the queue sweep (postings left behind by a stopped worker are posted again).
 3. Territory: `php artisan crm:import-territory territory.csv --apply` (below).
 4. SAP copies: `php artisan crm:sync-items --full`, `php artisan crm:sync-partners --full`, `php artisan crm:sync-sales-employees`, then `php artisan crm:seed-gst-rates --apply`.
 5. The first Admin user, with `crm:create-user` (below). Everyone else is created by Admin on the Admin screen.
@@ -126,19 +142,19 @@ php artisan crm:set-discount-bands EMS --band=12:none --band=25:RM --band=:SUPPO
 Create the first Admin on the server; after that Admin creates users on the Admin screen (Users & territory). The commands below do the same, for scripts. Create the reporting line from the top: the NSM, then the RMs, then their Sales Execs.
 
 ```bash
-php artisan crm:create-user it.admin@healthwareindia.com "IT Admin" ADMIN 9000000000
+php artisan crm:create-user it.admin@example.com "IT Admin" ADMIN 9000000000
 ```
 
 ```bash
-php artisan crm:create-user nsm@healthwareindia.com "Rajiv Menon" NSM 9000000001
+php artisan crm:create-user nsm@example.com "Rajiv Menon" NSM 9000000001
 ```
 
 ```bash
-php artisan crm:create-user meera.nair@healthwareindia.com "Meera Nair" RM 9000000002 --manager=nsm@healthwareindia.com
+php artisan crm:create-user meera.nair@example.com "Meera Nair" RM 9000000002 --manager=nsm@example.com
 ```
 
 ```bash
-php artisan crm:create-user anand.rao@healthwareindia.com "Anand Rao" EXEC 9848012345 --manager=meera.nair@healthwareindia.com --slp=12
+php artisan crm:create-user anand.rao@example.com "Anand Rao" EXEC 9000000003 --manager=meera.nair@example.com --slp=12
 ```
 
 The last argument is the user's mobile. Each command prints a temporary password once. Every sign-in asks for the password, then a 6-digit code sent by SMS to that mobile.
@@ -148,9 +164,9 @@ No SMS provider is set up yet (`SMS_DRIVER=log`): the code is written to `storag
 Then set what each person covers: regions for an RM, clusters for a Sales Exec or Clinical Apps engineer.
 
 ```bash
-php artisan crm:assign-territory meera.nair@healthwareindia.com --region=South
+php artisan crm:assign-territory meera.nair@example.com --region=South
 ```
 
 ```bash
-php artisan crm:assign-territory anand.rao@healthwareindia.com --cluster=Hyderabad --cluster=Secunderabad
+php artisan crm:assign-territory anand.rao@example.com --cluster=Hyderabad --cluster=Secunderabad
 ```

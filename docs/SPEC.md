@@ -188,6 +188,8 @@ Table `crm_queue`: `id, uuid, user_id, doc_type, operation (create|update), reco
 
 Documents the CRM posts: BP (create lead BP, update Region/Cluster/contacts, convert L → C), Sales Quotation (OQUT), Sales Order (ORDR, from the quotation), demo dispatch and demo return (inventory transfers OWTR between the unit's demo warehouse and the customer-place demo warehouse, as HWPL moves demo units today), equipment card update (OINS) with installation details, and activity attachments where a document must sit in SAP. One payload mapper per document in `app/Sap/Payloads/`, each with a snapshot test.
 
+Robustness (pre-go-live review): any error while checking SAP or posting is an attempt like any other, never a job left "posting"; a job given back while it waited is started again if what it waited for posted meanwhile; `crm:queue-sweep` (every five minutes) gives back jobs "posting" for more than 15 minutes (a stopped worker) and starts pending jobs nothing is posting; the worker's timeout (170 s) is above the longest posting. The U_CRMUUID check before each create keeps all of this from making a second document.
+
 As built (nightly reconciliation, Phase 9d): `crm:reconcile` runs at 02:40 and keeps each run and what it found (Not yet posted → "Checked against SAP"):
 
 - **Every posting of the last `CRM_RECONCILE_DAYS` (35)** is looked up in SAP by its `U_CRMUUID`. It must be found, under the number the queue recorded, not cancelled. A quotation's or sales order's lines must total the CRM's net (before GST) within ₹1: the quotation version's net, the Proforma Invoice's for a sales order from it, the lines' for a dealer order.
@@ -652,6 +654,8 @@ As built (messaging):
   - "Send me a test" sends it to the Admin, with each placeholder's name as its value.
   - Every change is audited.
 - **To customers:** only to a doctor whose latest consent for that channel is a grant (section 8), with a valid number or address, an approved customer template and every placeholder filled. Withdrawn consent stops the next message. The follow-up drafts (section 14) use this.
+- **Checked again when it goes:** a message to a doctor is checked again by the queue just before it is sent: consent withdrawn or the template switched off since it was queued, and it fails with that reason.
+- **Not set up is not "sent":** in production the `log` WhatsApp driver and the `log` mailer fail each message ("not connected yet") instead of marking it sent; the `log` SMS driver refuses, so no sign-in code is ever written to the log (unless `SMS_LOG_IN_PRODUCTION` is set for a trial).
 - **To staff:** every in-app notification can also come by email and WhatsApp. Each person chooses on "My notifications" (in the menu), which also lists their recent notifications.
   - Email is sent as written; WhatsApp uses the `staff_notification` template (`{{title}}`, `{{body}}`, `{{link}}`), off until approved in WhatsApp Business and by Admin.
   - A channel needs a valid address on the user.
@@ -688,7 +692,8 @@ As built (messaging):
 | D25 | Credit check before an order (SAP has no credit limits for any customer) | an open invoice more than 90 days past due puts the order on Finance hold (`CRM_CREDIT_HOLD_OVERDUE_DAYS`); Finance releases or rejects with remarks | Finance |
 | D26 | Who approves a dealer order | the RM over the person who raised it; the NSM when a line is below MSP or an RM or the NSM raised it | NSM |
 | D27 | Dealer prices in the portal (SAP has no clear dealer list: most dealers are on "GI Equipment Buying Price", HWPL's own buying price, and on "RW Dealer PL" the dealer price is above the "GI Equipment MRP" list for the items priced on both) | only SAP price lists named in `CRM_DEALER_PRICE_LISTS` (default "RW Dealer PL"); a dealer on any other list sees no price and cannot order until HWPL sets one | Sales Support / Finance |
-| D28 | AI provider for drafts, and what may be sent to it | off (`AI_DRIVER=none`: standard drafts) until HWPL agrees; then Claude (Anthropic API), sent only the facts of a follow-up the Exec may see (customer and hospital name, stage, issued quotation number, last interaction), never MSP, cost, margin or amounts | Leadership / IT |
+| D28 | AI provider for drafts, and what may be sent to it | off (`AI_DRIVER=none`: standard drafts and summaries) until HWPL agrees; then Claude (Anthropic API, processed outside India), sent only what the person may see: a follow-up's facts and an account summary's facts (customer, hospital and primary contact names, stage, issued quotation number, last interaction and earlier follow-up texts) and Ask TEKAI's question text. Never MSP, cost, margin, amounts, mobiles or emails | Leadership / IT |
+| D29 | Keeping and erasing personal data (DPDP Act 2023) | to decide with HWPL's legal adviser: how long messages, follow-up drafts and merge records are kept; how a doctor asks to be erased (likely: anonymise the record, keeping the consent ledger as proof) | Leadership / Legal |
 
 ## 19. SAP-side prerequisites
 
@@ -703,7 +708,7 @@ Listed with types and sizes in `sap-setup/manifest.json`. Checked by `php artisa
 | OWTR | `U_CRMUUID`; `U_DemoNo` (already in HWPL's SAP) |
 | OINS | `U_INSTREPORT`, `U_CRMUUID`; the CRM also sets HWPL's own `U_INSTAL` (Y/N) on installation |
 | UDT `@HW_RELITEM` | related items: `U_MAINITEM`, `U_RELITEM`, `U_RELTYPE`, `U_SORT` |
-| `SBO_SP_TransactionNotification` | reject duplicate `U_CRMUUID` on OQUT, ORDR, OWTR; reject ORDR lines below the item's MSP price-list price without `U_APPROVALID` |
+| `SBO_SP_TransactionNotification` | reject duplicate `U_CRMUUID` on OQUT, ORDR, OWTR, OCRD, OINS; reject ORDR lines below the item's MSP price-list price without `U_APPROVALID` |
 
 Also needed: a numbering series for lead business partners [D22]; the MSP price lists filled [D23]; a demo warehouse per region, a read-only SQL login, a Service Layer user with rights to the documents in section 6, and (when available) a read replica for dashboards.
 
@@ -808,6 +813,7 @@ As built (menu "Universe", `/universe`; Admin has it too, to set the fit rules):
 - **Steward queue** (`/universe/steward`, linked from Universe for Admin, Sales Support and the NSM), as in the prototype:
   - possible duplicate hospitals (same GSTIN, same phone, or the same or a similar name in one city, as the duplicate check) and doctors (same mobile, same email, or the same or a similar name at a hospital they share; "Dr. K. Ramesh" matches "Dr. Ramesh Kumar"), each with why it matched;
   - **Merge · keep history**: the steward ticks which to keep. Everything linked to the other moves onto it: opportunities, activities, doctors and hospitals, departments, consents, demos, tenders, orders, messages and the rest. Where both have the same row (the same doctor at the hospital, the same department) the kept record's stays. Empty details are filled from the other and remarks are joined; then the other is removed, and what it held is kept with the merge. A test checks every table pointing at hospitals or doctors is covered. Two hospitals that are both SAP customers are merged in SAP first. Old links to the merged record go to the kept one. Every merge is audited;
+  - **Consent**: merging two doctors never widens consent. The other record's consent entries move with it (the ledger is never edited), and where they would change the kept doctor's consent on a channel, a new entry restores what the kept doctor had, with a remark.
   - **Different**: the pair is not offered again.
 - Not built yet: "→ Campaign" / "→ Lead batch" from a segment. "+ New account must search the Universe first" waits for the account form's change.
 

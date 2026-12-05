@@ -10,6 +10,7 @@ use App\Models\SapItem;
 use App\Models\SapPartner;
 use App\Sap\SapAccountFinancials;
 use App\Services\DealerPrices;
+use App\Support\Like;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -68,7 +69,7 @@ class DealerPortalController extends Controller
         $user = $request->user();
         $q = mb_substr(trim((string) $request->query('q', '')), 0, 60);
         $items = SapItem::where('company', $user->company)->where('active', true)
-            ->when($q !== '', fn ($b) => $b->where(fn ($b) => $b->where('name', 'like', "%{$q}%")->orWhere('item_code', 'like', "%{$q}%")->orWhere('part_number', 'like', "%{$q}%")))
+            ->when($q !== '', fn ($b) => $b->where(fn ($b) => $b->where('name', 'like', Like::contains($q))->orWhere('item_code', 'like', Like::contains($q))->orWhere('part_number', 'like', Like::contains($q))))
             ->orderBy('principal_code')->orderBy('name')->limit(50)->get(['item_code', 'name', 'part_number', 'principal_code', 'mrp']);
 
         $sapError = null;

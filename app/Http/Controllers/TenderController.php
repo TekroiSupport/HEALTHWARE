@@ -16,6 +16,7 @@ use App\Models\TenderClause;
 use App\Models\TenderLogEntry;
 use App\Models\User;
 use App\Services\Tenders;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class TenderController extends Controller
             ->when($view === 'closed', fn (Builder $b) => $b->whereNotIn('stage', TenderRules::OPEN))
             ->when($request->integer('owner'), fn (Builder $b, $o) => $b->where('owner_id', $o))
             ->when($request->integer('region'), fn (Builder $b, $r) => $b->whereIn('account_id', Account::whereIn('cluster_id', Cluster::where('region_id', $r)->select('id'))->select('id')))
-            ->when($q !== '', fn (Builder $b) => $b->where(fn ($w) => $w->where('reference', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('title', 'like', '%'.addcslashes($q, '%_\\').'%')))
+            ->when($q !== '', fn (Builder $b) => $b->where(fn ($w) => $w->where('reference', 'like', Like::contains($q))->orWhere('title', 'like', Like::contains($q))))
             ->with(['account:id,name,city,cluster_id', 'account.cluster.region:id,name', 'owner:id,name'])
             ->orderByRaw('CASE WHEN bid_due_on IS NULL THEN 1 ELSE 0 END')->orderBy('bid_due_on')->orderByDesc('id')->limit(300)->get();
         $portals = $this->labels(LookupList::TenderPortal);
@@ -286,7 +287,7 @@ class TenderController extends Controller
         ], ['reference.unique' => 'This tender is captured already.', 'account_id.required' => 'Choose the buyer.']);
         abort_unless(Account::query()->visibleTo($user)->whereKey($data['account_id'])->exists(), 404);
         if (! empty($data['owner_id'])) {
-            abort_unless($user->dataScope()->allowsOwner((int) $data['owner_id']) && User::whereKey($data['owner_id'])->whereIn('role', [Role::Exec, Role::Rm])->exists(), 422, 'Choose a Sales Exec or RM in your team.');
+            abort_unless($user->dataScope()->allowsOwner((int) $data['owner_id']) && User::whereKey($data['owner_id'])->where('company', $user->company)->whereIn('role', [Role::Exec, Role::Rm])->exists(), 422, 'Choose a Sales Exec or RM in your team.');
         } else {
             unset($data['owner_id']);
         }
@@ -312,8 +313,12 @@ class TenderController extends Controller
 
     private function mayWork(User $user, Tender $t): bool
     {
-        return $user->role->maySell() && $user->role !== Role::ClinicalApps && ($t->owner_id === $user->id || $user->dataScope()->allowsOwner($t->owner_id)
-            || in_array($user->role, [Role::Support, Role::Marketing, Role::Nsm], true));
+        // the sales team works tenders; national roles outside it (Finance, Purchase, Warehouse...) only read them
+        if (! in_array($user->role, [Role::Exec, Role::Rm, Role::Nsm, Role::Support, Role::Marketing], true)) {
+            return false;
+        }
+
+        return $t->owner_id === $user->id || $user->dataScope()->allowsOwner($t->owner_id) || in_array($user->role, [Role::Support, Role::Marketing, Role::Nsm], true);
     }
 
     private function visible(Request $request, int $id): Tender

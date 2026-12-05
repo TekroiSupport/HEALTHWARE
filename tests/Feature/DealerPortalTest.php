@@ -198,7 +198,9 @@ class DealerPortalTest extends TestCase
                 return [['card' => 34001, 'order' => 37500, 'item' => 'HWPL20417', 'name' => 'Telescope 30°', 'serial' => '1631500', 'deliveryNo' => 1170, 'delivered' => '2026-12-02', 'installed' => false, 'customer' => 'C07554', 'directCustomer' => 'C07554']];
             }
         });
-        $this->as($this->dealer)->get("/dealer-orders/{$o->id}")->assertInertia(fn (Assert $p) => $p->where('serials.canWork', true)->where('serials.canInstall', false)->where('order.opportunity', null));
+        $this->as($this->dealer)->get("/dealer-orders/{$o->id}")->assertInertia(fn (Assert $p) => $p->where('serials.canWork', true)->where('serials.canInstall', false)->where('order.opportunity', null)
+            // MSP never reaches a dealer, not even as "below MSP"
+            ->where('order.lines', fn ($l) => collect($l)->every(fn ($x) => $x['msp'] === null && $x['belowMsp'] === false)));
         $this->as($this->rm)->get("/dealer-orders/{$o->id}")->assertInertia(fn (Assert $p) => $p->where('order.opportunity.title', 'Internal deal name'));
         $this->as($this->dealer)->post("/dealer-orders/{$o->id}/serials/34001/allocate", ['end_user_po_line_id' => $po->lines()->sole()->id])->assertSessionHasNoErrors();
         $this->assertSame(1, SerialAllocation::count());

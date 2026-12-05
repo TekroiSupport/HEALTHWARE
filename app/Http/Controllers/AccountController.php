@@ -20,6 +20,7 @@ use App\Sap\SapAccountFinancials;
 use App\Services\AccountSummaries;
 use App\Services\Steward;
 use App\Services\Territory;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,8 +54,8 @@ class AccountController extends Controller
             ->when($filter === 'key', fn (Builder $q) => $q->where('tag', 'KEY'))
             ->when($filter === 'government', fn (Builder $q) => $q->where('classification', 'GOVERNMENT'))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
-                ->where('name', 'like', '%'.$search.'%')
-                ->orWhere('city', 'like', '%'.$search.'%')
+                ->where('name', 'like', Like::contains($search))
+                ->orWhere('city', 'like', Like::contains($search))
                 ->orWhere('sap_card_code', $search)))
             ->orderBy('name')
             ->paginate(self::PAGE_SIZE)

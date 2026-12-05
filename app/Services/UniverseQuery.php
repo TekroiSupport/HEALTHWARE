@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Lookup;
 use App\Models\Principal;
 use App\Models\User;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -86,7 +87,7 @@ final class UniverseQuery
             ->select('accounts.*', 'fit.score as fit_score', 'fit.reasons as fit_reasons');
 
         if ($search !== null && $search !== '') {
-            $q->where(fn ($w) => $w->where('accounts.name', 'like', '%'.addcslashes($search, '%_\\').'%')->orWhere('accounts.city', 'like', addcslashes($search, '%_\\').'%'));
+            $q->where(fn ($w) => $w->where('accounts.name', 'like', Like::contains($search))->orWhere('accounts.city', 'like', Like::escape($search).'%'));
         }
         if (isset($f['specialty'])) {
             $q->whereHas('departments', fn ($d) => $d->whereIn('specialty', $f['specialty']));

@@ -80,7 +80,7 @@ abstract class SapReport extends Report
             ->when($f->clusterId, fn ($q) => $q->where('cluster_id', $f->clusterId))
             ->when($f->regionId && ! $f->clusterId, fn ($q) => $q->whereIn('cluster_id', Cluster::where('region_id', $f->regionId)->select('id')))
             ->when($f->ownerId, fn ($q) => $q->where('owner_id', $f->ownerId))
-            ->limit(5000)->pluck('sap_card_code')->unique()->values()->all();
+            ->limit(50000)->pluck('sap_card_code')->unique()->values()->all();
     }
 
     /**

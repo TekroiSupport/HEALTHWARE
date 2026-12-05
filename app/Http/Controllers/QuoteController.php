@@ -13,6 +13,7 @@ use App\Models\SapItem;
 use App\Models\User;
 use App\Services\QuoteApprovals;
 use App\Services\Quotes;
+use App\Support\Like;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -219,7 +220,7 @@ class QuoteController extends Controller
         $seesMsp = $request->user()->role->seesMsp();
 
         $items = SapItem::where('principal_code', $v->opportunity->principal->code)->where('active', true)
-            ->when($q !== '', fn ($b) => $b->where(fn ($b) => $b->where('name', 'like', "%{$q}%")->orWhere('item_code', 'like', "%{$q}%")->orWhere('part_number', 'like', "%{$q}%")))
+            ->when($q !== '', fn ($b) => $b->where(fn ($b) => $b->where('name', 'like', Like::contains($q))->orWhere('item_code', 'like', Like::contains($q))->orWhere('part_number', 'like', Like::contains($q))))
             ->orderBy('name')->limit(25)->get()
             ->map(fn (SapItem $i) => [
                 'itemCode' => $i->item_code, 'name' => $i->name, 'partNumber' => $i->part_number,

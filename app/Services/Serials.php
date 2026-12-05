@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Sap\DocumentType;
 use App\Sap\Payloads\EquipmentCardInstallPayload;
 use App\Sap\SapSerials;
+use App\Support\Like;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -140,7 +141,7 @@ final class Serials
         if (mb_strlen($q) < 2) {
             return ['chains' => [], 'sapError' => null];
         }
-        $like = "%{$q}%";
+        $like = Like::contains($q);
         $number = ctype_digit($q) ? (int) $q : null;
         $refId = preg_match('/^(DO|EUPO|IR)-?0*(\d+)$/i', $q, $m) ? [strtoupper($m[1]), (int) $m[2]] : null;
         $sapError = null;

@@ -45,7 +45,7 @@
     }
   ],
   "transactionNotification": [
-    "Reject a second OQUT, ORDR or OWTR with the same U_CRMUUID",
+    "Reject a second OQUT, ORDR, OWTR, OCRD or OINS with the same U_CRMUUID (a timed-out request retried while SAP was still saving the first)",
     "Reject ORDR lines with price below the item's MSP price-list price (decision D23) when RDR1.U_APPROVALID is empty"
   ]
 }

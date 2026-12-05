@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
  */
 class SapSales
 {
+    /** SQL Server takes at most 2,100 parameters in one statement: longer customer lists go in parts. */
+    private const CHUNK = 1000;
+
     /** Fixed document pairs: never from input. */
     private const DOCS = ['billed' => ['OINV', 'INV1'], 'credited' => ['ORIN', 'RIN1'], 'booked' => ['ORDR', 'RDR1']];
 
@@ -62,6 +65,9 @@ class SapSales
      */
     public function byItem(string $kind, string $from, string $to, ?array $slpCodes, ?array $firms, ?array $cards = null): array
     {
+        if ($cards !== null && count($cards) > self::CHUNK) {
+            return array_merge(...array_map(fn ($part) => $this->byItem($kind, $from, $to, $slpCodes, $firms, $part), array_chunk($cards, self::CHUNK)));
+        }
         [$head, $line] = self::DOCS[$kind];
         [$where, $bind] = self::filters($slpCodes, $firms, $cards);
         $byCard = $cards !== null;
@@ -92,6 +98,9 @@ class SapSales
         if ($cards === []) {
             return [];
         }
+        if ($cards !== null && count($cards) > self::CHUNK) {
+            return array_merge(...array_map(fn ($part) => $this->openInvoices($part), array_chunk($cards, self::CHUNK)));
+        }
         $in = $cards === null ? '' : ' AND CardCode IN ('.implode(',', array_fill(0, count($cards), '?')).')';
         $rows = DB::connection('sap')->select(
             "SELECT TOP 20000 CardCode, CardName, DocNum, CONVERT(char(10), DocDueDate, 23) AS due, DocTotal - PaidToDate AS balance
@@ -113,6 +122,9 @@ class SapSales
     {
         if ($cards === []) {
             return [];
+        }
+        if ($cards !== null && count($cards) > self::CHUNK) {
+            return array_slice(array_merge(...array_map(fn ($part) => $this->equipment($part, $limit), array_chunk($cards, self::CHUNK))), 0, $limit);
         }
         $in = $cards === null ? '' : ' AND I.customer IN ('.implode(',', array_fill(0, count($cards), '?')).')';
         $rows = DB::connection('sap')->select(

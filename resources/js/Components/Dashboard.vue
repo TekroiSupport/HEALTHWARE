@@ -37,7 +37,7 @@ const kpis = computed(() => {
             { label: 'Open PIs', value: money(props.crm.openPi), sub: `${props.crm.quotes.count} open quotations` }];
     }
     return [target, booked, billed,
-        { label: 'MSP deviation', value: `${props.crm.msp.lines} lines`, sub: props.crm.msp.lines ? `${money(props.crm.msp.below)} below MSP` : '', bad: props.crm.msp.lines > 0 },
+        { label: 'MSP deviation', value: `${props.crm.msp.lines} lines`, sub: props.crm.msp.lines && props.crm.msp.below !== null ? `${money(props.crm.msp.below)} below MSP` : '', bad: props.crm.msp.lines > 0 },
         { label: 'Open PIs', value: money(props.crm.openPi), sub: props.crm.quotes.gmPercent != null ? `open quotations GM ${props.crm.quotes.gmPercent}%` : `${props.crm.quotes.count} open quotations` }];
 });
 

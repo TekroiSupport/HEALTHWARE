@@ -128,7 +128,11 @@ class ReportsTest extends TestCase
     public function test_each_report_counts_right(): void
     {
         $this->as($this->nsm)->get('/reports/R08?period=2026-12')->assertInertia(fn (Assert $p) => $p->has('rows', 1)->where('rows.0.below', 5.3)
-            ->where('rows.0.reason', 'Competitive tender')->where('rows.0.approver', 'Rajiv (NSM)'));
+            ->where('rows.0.reason', 'Competitive tender')->where('rows.0.approver', 'Rajiv (NSM)')->has('rows.0.msp'));
+        // MSP itself only for the roles that see it [D3]: Finance sees how far below, not the price
+        $finance = User::factory()->role(Role::Finance)->create();
+        $this->as($finance)->get('/reports/R08?period=2026-12')->assertInertia(fn (Assert $p) => $p->has('rows', 1)->where('rows.0.below', 5.3)
+            ->missing('rows.0.msp')->where('columns', fn ($c) => ! in_array('msp', collect($c)->pluck('key')->all(), true)));
         $this->as($this->nsm)->get('/reports/R09?period=2026-12')->assertInertia(fn (Assert $p) => $p->has('rows', 1)->where('rows.0.hours', 30)->where('totals.hours', 30));
         $this->as($this->exec)->get('/reports/R15?period=2026-12')->assertInertia(fn (Assert $p) => $p->where('rows.0.source', 'Website enquiry')
             ->where('rows.0.total', 2)->where('rows.0.CONVERTED', 1)->where('rows.0.conversion', 50)->where('totals.total', 3));

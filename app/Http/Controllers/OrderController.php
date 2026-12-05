@@ -39,7 +39,7 @@ class OrderController extends Controller
         return Inertia::render('Orders/Index', [
             'orders' => $rows->map(fn (OrderRequest $r) => $this->row($r))->values(),
             'isFinance' => $finance,
-            'customerRequests' => $finance ? CustomerRequest::where('status', CustomerRequest::PENDING)->with(['account:id,name,city', 'creator:id,name'])
+            'customerRequests' => $finance ? CustomerRequest::where('status', CustomerRequest::PENDING)->whereHas('account', fn ($q) => $q->where('company', $request->user()->company))->with(['account:id,name,city', 'creator:id,name'])
                 ->oldest('id')->limit(100)->get()->map(fn (CustomerRequest $c) => [
                     'id' => $c->id, 'account' => $c->account->name.' · '.$c->account->city, 'by' => $c->creator->name,
                     'at' => $c->created_at->format('d M Y'),
@@ -164,7 +164,7 @@ class OrderController extends Controller
     public function decideCustomer(Request $request, int $customerRequest): RedirectResponse
     {
         $data = $request->validate(['action' => ['required', Rule::in(['approve', 'reject'])], 'remarks' => ['nullable', 'string', 'max:500']]);
-        $this->orders->decideCustomer($request->user(), CustomerRequest::findOrFail($customerRequest), $data['action'], $data['remarks'] ?? null);
+        $this->orders->decideCustomer($request->user(), CustomerRequest::whereHas('account', fn ($q) => $q->where('company', $request->user()->company))->findOrFail($customerRequest), $data['action'], $data['remarks'] ?? null);
 
         return back()->with('status', $data['action'] === 'approve' ? 'Approved. The customer is being created in SAP.' : 'Rejected. The Sales Exec will see your remarks.');
     }
@@ -190,7 +190,7 @@ class OrderController extends Controller
      */
     public function customerFile(Request $request, int $customerRequest, string $kind): StreamedResponse
     {
-        $c = CustomerRequest::findOrFail($customerRequest);
+        $c = CustomerRequest::whereHas('account', fn ($q) => $q->where('company', $request->user()->company))->findOrFail($customerRequest);
         abort_unless($this->orders->mayDecide($request->user())
             || OrderRequest::query()->visibleTo($request->user())->where('account_id', $c->account_id)->exists(), 404);
         $path = $kind === 'gst' ? $c->gst_file : $c->pan_file;

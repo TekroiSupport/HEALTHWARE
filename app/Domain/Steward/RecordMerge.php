@@ -15,6 +15,9 @@ final class RecordMerge
 {
     public const KINDS = ['account' => 'Hospital', 'doctor' => 'Doctor'];
 
+    /** Hospitals sharing a city and first name word beyond this many are not compared by name. */
+    private const MAX_GROUP = 400;
+
     /**
      * Every table and column pointing at an account or a doctor. A test compares this with the
      * database's foreign keys, so a new table cannot be forgotten.
@@ -107,12 +110,62 @@ final class RecordMerge
      */
     public static function accountPairs(array $rows, array $dismissed = []): array
     {
+        // each row normalised once
+        $norm = array_map(fn ($r) => [
+            'id' => $r['id'], 'name' => DuplicateCheck::name($r['name']),
+            'city' => trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($r['city'])) ?? ''),
+            'gstin' => DuplicateCheck::gstin($r['gstin'] ?? null),
+            'phones' => array_values(array_unique(array_filter(array_map(fn ($p) => ($d = substr(preg_replace('/\D/', '', (string) $p), -10)) && strlen($d) === 10 ? $d : null, $r['phones'] ?? [])))),
+        ], $rows);
+        // only rows that can match are compared: the same GSTIN, the same phone, or the same city
+        // and the same first word of the name (thousands of accounts, not millions of comparisons)
+        $groups = [];
+        foreach ($norm as $i => $r) {
+            if ($r['gstin'] !== null) {
+                $groups["g:{$r['gstin']}"][] = $i;
+            }
+            foreach ($r['phones'] as $digits) {
+                $groups["p:{$digits}"][] = $i;
+            }
+            $groups['n:'.$r['city'].'|'.explode(' ', $r['name'])[0]][] = $i;
+        }
         $pairs = [];
-        $count = count($rows);
-        for ($i = 0; $i < $count; $i++) {
-            $others = array_slice($rows, $i + 1);
-            foreach (DuplicateCheck::matches($rows[$i], $others) as $m) {
-                self::add($pairs, $rows[$i]['id'], (int) $m['id'], $m['reasons'], $dismissed);
+        $seen = [];
+        foreach ($groups as $group => $members) {
+            $members = array_values(array_unique($members));
+            $n = count($members);
+            // a very common first word in one city ("sri", "st"): too many to compare by name
+            if ($n > self::MAX_GROUP && str_starts_with((string) $group, 'n:')) {
+                continue;
+            }
+            for ($x = 0; $x < $n; $x++) {
+                for ($y = $x + 1; $y < $n; $y++) {
+                    $key = $members[$x].':'.$members[$y];
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                    [$a, $b] = [$norm[$members[$x]], $norm[$members[$y]]];
+                    // the same reasons, in the same order, as DuplicateCheck::matches
+                    $reasons = [];
+                    if ($a['gstin'] !== null && $a['gstin'] === $b['gstin']) {
+                        $reasons[] = 'Same GSTIN';
+                    }
+                    if ($a['phones'] !== [] && array_intersect($a['phones'], $b['phones']) !== []) {
+                        $reasons[] = 'Same phone number';
+                    }
+                    if ($a['city'] !== '' && $a['city'] === $b['city']) {
+                        $sim = DuplicateCheck::similarity($a['name'], $b['name']);
+                        if ($sim >= 1.0) {
+                            $reasons[] = 'Same name in the same city';
+                        } elseif ($sim >= DuplicateCheck::SIMILAR) {
+                            $reasons[] = 'Similar name in the same city';
+                        }
+                    }
+                    if ($reasons !== []) {
+                        self::add($pairs, $a['id'], $b['id'], $reasons, $dismissed);
+                    }
+                }
             }
         }
 
@@ -134,27 +187,49 @@ final class RecordMerge
             'id' => $r['id'], 'name' => self::doctorName($r['name']), 'mobile' => MobileNumber::normalise($r['mobile']),
             'email' => filled($r['email']) ? mb_strtolower(trim($r['email'])) : null, 'accounts' => $r['accounts'],
         ], $rows);
-        $count = count($norm);
-        for ($i = 0; $i < $count; $i++) {
-            for ($j = $i + 1; $j < $count; $j++) {
-                [$x, $y] = [$norm[$i], $norm[$j]];
-                $reasons = [];
-                if ($x['mobile'] !== null && $x['mobile'] === $y['mobile']) {
-                    $reasons[] = 'Same mobile';
-                }
-                if ($x['email'] !== null && $x['email'] === $y['email']) {
-                    $reasons[] = 'Same email';
-                }
-                if (array_intersect($x['accounts'], $y['accounts']) !== []) {
-                    $sim = DuplicateCheck::similarity($x['name'], $y['name']);
-                    if ($sim >= 1.0 || self::initialsMatch($x['name'], $y['name'])) {
-                        $reasons[] = 'Same name at the same hospital';
-                    } elseif ($sim >= DuplicateCheck::SIMILAR) {
-                        $reasons[] = 'Similar name at the same hospital';
+        // only doctors that can match are compared: the same mobile, email or hospital
+        $groups = [];
+        foreach ($norm as $i => $d) {
+            if ($d['mobile'] !== null) {
+                $groups["m:{$d['mobile']}"][] = $i;
+            }
+            if ($d['email'] !== null) {
+                $groups["e:{$d['email']}"][] = $i;
+            }
+            foreach ($d['accounts'] as $acc) {
+                $groups["a:{$acc}"][] = $i;
+            }
+        }
+        $seen = [];
+        foreach ($groups as $members) {
+            $members = array_values(array_unique($members));
+            $n = count($members);
+            for ($i = 0; $i < $n; $i++) {
+                for ($j = $i + 1; $j < $n; $j++) {
+                    $key = $members[$i].':'.$members[$j];
+                    if (isset($seen[$key])) {
+                        continue;
                     }
-                }
-                if ($reasons !== []) {
-                    self::add($pairs, $x['id'], $y['id'], $reasons, $dismissed);
+                    $seen[$key] = true;
+                    [$x, $y] = [$norm[$members[$i]], $norm[$members[$j]]];
+                    $reasons = [];
+                    if ($x['mobile'] !== null && $x['mobile'] === $y['mobile']) {
+                        $reasons[] = 'Same mobile';
+                    }
+                    if ($x['email'] !== null && $x['email'] === $y['email']) {
+                        $reasons[] = 'Same email';
+                    }
+                    if (array_intersect($x['accounts'], $y['accounts']) !== []) {
+                        $sim = DuplicateCheck::similarity($x['name'], $y['name']);
+                        if ($sim >= 1.0 || self::initialsMatch($x['name'], $y['name'])) {
+                            $reasons[] = 'Same name at the same hospital';
+                        } elseif ($sim >= DuplicateCheck::SIMILAR) {
+                            $reasons[] = 'Similar name at the same hospital';
+                        }
+                    }
+                    if ($reasons !== []) {
+                        self::add($pairs, $x['id'], $y['id'], $reasons, $dismissed);
+                    }
                 }
             }
         }
@@ -228,7 +303,7 @@ final class RecordMerge
     private static function sorted(array $pairs): array
     {
         $out = array_values($pairs);
-        usort($out, fn ($x, $y) => [count($y['reasons']), $x['a']] <=> [count($x['reasons']), $y['a']]);
+        usort($out, fn ($x, $y) => [count($y['reasons']), $x['a'], $x['b']] <=> [count($x['reasons']), $y['a'], $y['b']]);
 
         return $out;
     }

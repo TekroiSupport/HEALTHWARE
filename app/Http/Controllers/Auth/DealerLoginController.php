@@ -26,6 +26,9 @@ class DealerLoginController extends Controller
 {
     private const ATTEMPTS_PER_MINUTE = 5;
 
+    /** Mobiles tried from one address in ten minutes. */
+    private const ATTEMPTS_PER_ADDRESS = 15;
+
     public function create(): Response
     {
         return Inertia::render('Auth/DealerLogin');
@@ -37,10 +40,15 @@ class DealerLoginController extends Controller
         $mobile = MobileNumber::normalise($data['mobile']);
         $key = 'dealer-login:'.($mobile ?? $data['mobile']).'|'.$request->ip();
 
-        if (RateLimiter::tooManyAttempts($key, self::ATTEMPTS_PER_MINUTE)) {
-            throw ValidationException::withMessages(['mobile' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.']);
+        // also per address, so trying many mobiles from one place to find registered ones is slowed down
+        $ipKey = 'dealer-login-ip:'.$request->ip();
+        foreach ([[$key, self::ATTEMPTS_PER_MINUTE], [$ipKey, self::ATTEMPTS_PER_ADDRESS]] as [$k, $max]) {
+            if (RateLimiter::tooManyAttempts($k, $max)) {
+                throw ValidationException::withMessages(['mobile' => 'Too many attempts. Try again in '.RateLimiter::availableIn($k).' seconds.']);
+            }
         }
         RateLimiter::hit($key, 60);
+        RateLimiter::hit($ipKey, 600);
 
         $user = $mobile === null ? null : User::where('mobile', $mobile)->where('role', Role::Dealer->value)->where('active', true)->whereNotNull('dealer_card_code')->first();
         if ($user === null) {

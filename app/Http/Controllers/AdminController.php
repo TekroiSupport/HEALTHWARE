@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\AdminOverview;
 use App\Services\AdminUsers;
 use App\Services\Audit;
+use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -35,7 +36,7 @@ class AdminController extends Controller
         $role = Role::tryFrom((string) $request->query('role'));
         $show = in_array($request->query('show'), ['active', 'off', 'all'], true) ? $request->query('show') : 'active';
         $page = User::where('company', $admin->company)
-            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('name', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('email', 'like', '%'.addcslashes($q, '%_\\').'%')))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('name', 'like', Like::contains($q))->orWhere('email', 'like', Like::contains($q))))
             ->when($role, fn ($b) => $b->where('role', $role))
             ->when($show !== 'all', fn ($b) => $b->where('active', $show === 'active'))
             ->with(['manager:id,name', 'regions:id,name', 'clusters:id,name'])->orderBy('name')->paginate(50)->withQueryString();

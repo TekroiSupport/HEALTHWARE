@@ -120,7 +120,8 @@ class NotYetPostedController extends Controller
     {
         $scope = $user->dataScope();
 
-        return QueueItem::query()->when(
+        // postings of the user's own company only (a second company, D15, has its own)
+        return QueueItem::query()->whereIn('user_id', User::where('company', $user->company)->select('id'))->when(
             ! $scope->isEverything(),
             fn ($q) => $q->whereIn('user_id', $scope->ownerIds),
         );
