@@ -144,6 +144,9 @@ export async function sync() {
             item.state = out.status === 'applied' ? 'synced' : out.status;
             item.message = out.status === 'failed' && out.errors && Object.keys(out.errors).length ? `${out.message} ${Object.values(out.errors).join(' ')}` : out.message;
             item.canKeepMine = !!out.canKeepMine;
+            item.needsReason = !!out.needsReason;
+            item.matches = out.matches ?? null;
+            item.leadId = out.leadId ?? item.leadId ?? null;
             item.activityId = out.activityId ?? item.activityId;
             item.syncedAt = out.status === 'applied' ? new Date().toISOString() : null;
             save();
@@ -166,7 +169,8 @@ export async function sync() {
  * The user's choice on a conflict or a failure: "keep" theirs (the server keeps both), "retry"
  * (after fixing what failed, e.g. the phone's clock), or "discard" it and what depends on it.
  */
-export function resolve(item, action) {
+export function resolve(item, action, extra = null) {
+    if (extra) item.payload = { ...item.payload, ...extra };
     if (action === 'discard') {
         field.queue = field.queue.filter((q) => q.id !== item.id && q.needs !== item.id);
     } else {

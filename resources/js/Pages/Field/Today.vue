@@ -9,6 +9,7 @@ import { computed, onMounted, ref } from 'vue';
 import { enqueue, field, pending, queuedFor, refreshPack, setPack, sync, useField } from '../../field.js';
 import { money } from '../../money.js';
 import FieldCheckIn from './FieldCheckIn.vue';
+import NewLeadForm from './NewLeadForm.vue';
 import OutcomeForm from './OutcomeForm.vue';
 
 const props = defineProps({ pack: { type: Object, required: true } });
@@ -87,6 +88,12 @@ function complete(a, data) {
 
 // unplanned visit
 const unplannedOpen = ref(false);
+// a new lead, with or without signal (section 7.1)
+const leadOpen = ref(false);
+function newLead(d) {
+    enqueue('new_lead', d, `New lead · ${d.contact_name}`);
+    leadOpen.value = false;
+}
 const search = ref('');
 const uAccount = ref(null);
 const uReason = ref('');
@@ -288,6 +295,16 @@ function decidePlan(plan, approve) {
                         <button type="button" class="rounded-lg border border-line px-4 py-2" @click="unplannedOpen = false">Cancel</button>
                     </div>
                 </div>
+            </div>
+        </section>
+
+        <section v-if="opts.lead" class="mt-4 rounded-xl border border-line bg-card">
+            <div class="flex items-center justify-between px-4 py-3">
+                <h2 class="font-semibold">New lead</h2>
+                <button v-if="!leadOpen" type="button" class="text-sm font-medium text-brand underline" @click="leadOpen = true">Add a lead</button>
+            </div>
+            <div v-if="leadOpen" class="border-t border-line px-4 py-3">
+                <NewLeadForm :options="opts.lead" :accounts="p.myAccounts ?? []" @save="newLead" @cancel="leadOpen = false" />
             </div>
         </section>
 

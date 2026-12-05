@@ -510,7 +510,12 @@ As built (Phase 8c, mobile approvals):
 - **Today** has **Waiting for you** for approvers: how many quotations wait for them (opening Approvals), and their team's submitted week plans in full (days, clusters, visits). It is kept on the phone.
 - **Deciding without signal.** On Approvals (also kept on the phone) an approver can approve, forward, send back or reject. On Today an RM (or the NSM) can approve a week plan or return it with what to change. The same rules apply as online: remarks are needed to send back, reject or forward, and a reason to return a plan. The decision waits in Sync.
 - **Applies only if unchanged** (as in the prototype): a quotation decision applies only if the version still waits at the step the approver saw; a plan decision only if the plan is still waiting for approval. Otherwise Sync says what it is now, and nothing is applied. Only the step's approver can decide, as online. Applied decisions notify the Sales Exec as usual, at the time they reach the server.
-- Still to come: offline new leads (duplicate check at sync) and scanning a site QR to check in. Dealer-order, demo and customer-creation approvals stay online-only.
+- **New lead without signal** (Today → "Add a lead"): the Leads page's fields (name, mobile or email, specialty or role, one of the person's accounts or a new hospital with city and PIN, product interest, source, requirement). It waits in Sync like other changes. When it arrives:
+  - it is checked as on the Leads page, the **duplicate check** included: leads, doctors and SAP customers with the same mobile or email, and accounts with the same or a similar hospital name in the city;
+  - a match holds it as a conflict showing the matches: "Save anyway" with a reason (kept on the lead, as online) or "Discard mine";
+  - the cluster comes from the PIN or city, else the chosen account's, else the person's own first cluster; with none, it fails and says to enter it on the Leads page;
+  - its remarks note when it was entered on the phone.
+- Still to come: scanning a site QR to check in. Dealer-order, demo and customer-creation approvals stay online-only.
 
 ## 15. Targets and incentives
 

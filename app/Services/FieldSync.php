@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Domain\Field\SyncRules;
+use App\Domain\Identity\MobileNumber;
+use App\Domain\Identity\Role;
 use App\Domain\Lookups\LookupList;
+use App\Domain\Territory\ClusterResolver;
 use App\Domain\Visits\VisitPlanRules;
 use App\Domain\Visits\VisitRules;
 use App\Models\Account;
@@ -26,7 +29,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class FieldSync
 {
-    public function __construct(private readonly Visits $visits, private readonly Activities $activities, private readonly QuoteApprovals $approvals) {}
+    public function __construct(private readonly Visits $visits, private readonly Activities $activities, private readonly QuoteApprovals $approvals,
+        private readonly Leads $leads, private readonly Territory $territory) {}
 
     /**
      * @param  array<string, mixed>  $payload
@@ -79,6 +83,7 @@ final class FieldSync
                 SyncRules::COMPLETE => $this->complete($user, $data, $at, $keepMine),
                 SyncRules::QUOTE_DECISION => $this->quoteDecision($user, $data),
                 SyncRules::PLAN_DECISION => $this->planDecision($user, $data),
+                SyncRules::NEW_LEAD => $this->newLead($user, $data, $at),
             });
         } catch (ValidationException $e) {
             return $this->failed('It could not be saved.', array_map(fn ($m) => $m[0], $e->errors()));
@@ -191,6 +196,62 @@ final class FieldSync
     }
 
     /**
+     * A lead entered without signal: the same checks as the Leads page, the duplicate check
+     * included; the cluster from the PIN or city, else the hospital's, else the person's own.
+     *
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private function newLead(User $user, array $d, Carbon $at): array
+    {
+        if (! $user->role->maySell() || $user->role === Role::Dealer) {
+            return $this->failed('Your role does not enter leads.');
+        }
+        $account = null;
+        if (! empty($d['account_id'])) {
+            $account = Account::query()->visibleTo($user)->find($d['account_id']);
+            if ($account === null) {
+                return $this->failed('That hospital is not one of your accounts.');
+            }
+        }
+        if (empty($d['mobile']) && empty($d['email'])) {
+            return $this->failed('Give a mobile number or an email.');
+        }
+        if (! empty($d['mobile']) && MobileNumber::normalise($d['mobile']) === null) {
+            return $this->failed('Give an Indian mobile number: ten digits starting 6 to 9.');
+        }
+        if ($account === null && blank($d['hospital_name'] ?? null)) {
+            return $this->failed('Choose the hospital or type its name.');
+        }
+        $city = $account?->city ?? (string) $d['city'];
+        $cluster = $this->territory->resolver()->resolve($d['pin'] ?? null, $city)['cluster'] ?? $account?->cluster_id ?? $user->territoryClusterIds()[0] ?? null;
+        if ($cluster === null) {
+            return $this->failed('The city or PIN is not in the territory list. Enter this lead on the Leads page, where the cluster can be chosen.');
+        }
+
+        $matches = [
+            ...$this->leads->possibleDuplicates($user->company, $d['mobile'] ?? null, $d['email'] ?? null),
+            ...($account === null ? $this->leads->hospitalMatches($user->company, $d['hospital_name'] ?? null, $city) : []),
+        ];
+        $conflict = SyncRules::newLeadConflict($matches, $d['duplicate_reason'] ?? null);
+        if ($conflict !== null) {
+            return ['status' => SyncRules::CONFLICT, ...$conflict];
+        }
+
+        $lead = $this->leads->create($user, [
+            'contact_name' => $d['contact_name'], 'mobile' => MobileNumber::normalise($d['mobile'] ?? null), 'email' => $d['email'] ?? null,
+            'specialty' => $d['specialty'] ?? null, 'contact_role' => $d['contact_role'] ?? null,
+            'account_id' => $account?->id, 'hospital_name' => $account ? null : $d['hospital_name'], 'city' => $city,
+            'pin' => ClusterResolver::normalisePin($d['pin'] ?? null), 'cluster_id' => $cluster,
+            'product_interest' => $d['product_interest'], 'source' => $d['source'], 'requirement' => $d['requirement'] ?? null,
+            'remarks' => trim(($d['remarks'] ?? '')."\n(Entered on the phone ".$at->format('j M, H:i').')'),
+            'duplicate_reason' => $matches === [] ? null : $d['duplicate_reason'],
+        ]);
+
+        return ['status' => SyncRules::APPLIED, 'message' => $lead->owner_id === $user->id ? 'Lead saved. It is yours.' : 'Lead saved. It waits for the Regional Manager to assign it.', 'leadId' => $lead->id];
+    }
+
+    /**
      * @return array<string, list<mixed>>
      */
     private function rules(string $kind): array
@@ -221,6 +282,22 @@ final class FieldSync
                 'plan_id' => ['required', 'integer'],
                 'approve' => ['required', 'boolean'],
                 'reason' => ['nullable', 'string', 'max:500'],
+            ],
+            SyncRules::NEW_LEAD => [
+                'contact_name' => ['required', 'string', 'max:120'],
+                'mobile' => ['nullable', 'string', 'max:20'],
+                'email' => ['nullable', 'email', 'max:120'],
+                'specialty' => ['nullable', 'required_without:contact_role', Lookup::rule(LookupList::Specialty)],
+                'contact_role' => ['nullable', 'required_without:specialty', Lookup::rule(LookupList::ContactRole)],
+                'account_id' => ['nullable', 'integer'],
+                'hospital_name' => ['nullable', 'string', 'max:150'],
+                'city' => ['required_without:account_id', 'nullable', 'string', 'max:80'],
+                'pin' => ['nullable', 'string', 'max:6'],
+                'product_interest' => ['required', Lookup::rule(LookupList::ProductCategory)],
+                'source' => ['required', Lookup::rule(LookupList::LeadSource)],
+                'requirement' => ['nullable', 'string', 'max:2000'],
+                'remarks' => ['nullable', 'string', 'max:2000'],
+                'duplicate_reason' => ['nullable', 'string', 'max:250'],
             ],
         };
     }

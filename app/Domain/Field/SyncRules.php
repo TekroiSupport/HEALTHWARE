@@ -24,7 +24,10 @@ final class SyncRules
     /** An RM's decision on a week plan, made on the phone (prototype "Plan review"). */
     public const PLAN_DECISION = 'plan_decision';
 
-    public const KINDS = [self::CHECK_IN, self::UNPLANNED, self::COMPLETE, self::QUOTE_DECISION, self::PLAN_DECISION];
+    /** A new lead entered without signal (section 7.1): the duplicate check runs when it arrives. */
+    public const NEW_LEAD = 'new_lead';
+
+    public const KINDS = [self::CHECK_IN, self::UNPLANNED, self::COMPLETE, self::QUOTE_DECISION, self::PLAN_DECISION, self::NEW_LEAD];
 
     public const APPLIED = 'applied';
 
@@ -126,5 +129,25 @@ final class SyncRules
             'CANCELLED' => 'cancelled',
             default => strtolower($status),
         };
+    }
+
+    /**
+     * A lead entered offline that looks like a record already there: held until the person saves
+     * it anyway with a reason (as on the Leads page), or discards it.
+     *
+     * @param  list<array{kind: string, name: string, detail: string}>  $matches
+     * @return array{message: string, canKeepMine: bool, needsReason: bool, matches: list<array{kind: string, name: string, detail: string}>}|null
+     */
+    public static function newLeadConflict(array $matches, ?string $reason): ?array
+    {
+        if ($matches === [] || trim((string) $reason) !== '') {
+            return null;
+        }
+
+        return [
+            'message' => count($matches) === 1 ? 'This looks like a record already in the CRM.' : 'This looks like '.count($matches).' records already in the CRM.',
+            'canKeepMine' => true, 'needsReason' => true,
+            'matches' => array_map(fn ($m) => ['kind' => $m['kind'], 'name' => $m['name'], 'detail' => $m['detail']], array_slice($matches, 0, 5)),
+        ];
     }
 }

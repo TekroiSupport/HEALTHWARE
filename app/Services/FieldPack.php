@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Domain\Activities\ActivityRules;
 use App\Domain\FollowUps\FollowUpRules;
 use App\Domain\Identity\MobileNumber;
+use App\Domain\Identity\Role;
 use App\Domain\Lookups\LookupList;
 use App\Domain\Opportunities\Stage;
 use App\Domain\Quotations\QuoteWorkflow;
@@ -65,6 +66,11 @@ final class FieldPack
                 'nextActions' => Lookup::options(LookupList::NextAction),
                 'reasons' => Lookup::options(LookupList::UnplannedVisitReason),
                 'maxAccuracy' => VisitRules::MAX_ACCURACY_M,
+                // the new lead form, offline (section 7.1)
+                'lead' => $user->role->maySell() && $user->role !== Role::Dealer ? [
+                    'products' => Lookup::options(LookupList::ProductCategory), 'sources' => Lookup::options(LookupList::LeadSource),
+                    'specialties' => Lookup::options(LookupList::Specialty), 'roles' => Lookup::options(LookupList::ContactRole),
+                ] : null,
             ],
         ];
     }

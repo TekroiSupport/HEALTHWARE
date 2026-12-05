@@ -4,7 +4,7 @@
  * where each change stands. A conflict or a failure waits for the user; nothing is dropped silently.
  */
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, reactive } from 'vue';
 import { field, resolve, sync, useField } from '../../field.js';
 
 const page = usePage();
@@ -12,6 +12,8 @@ useField(page.props.auth?.user?.id ?? null);
 onMounted(() => sync());
 
 const items = computed(() => [...field.queue].reverse());
+/** a lead saved despite a possible duplicate needs a reason, as on the Leads page */
+const reasons = reactive({});
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 const states = {
     waiting: ['Waiting to sync', 'bg-chip'],
@@ -56,8 +58,21 @@ const states = {
                     <span class="rounded-full px-2 py-0.5 text-xs whitespace-nowrap" :class="states[q.state][1]">{{ states[q.state][0] }}</span>
                 </div>
                 <p v-if="q.message && q.state !== 'synced'" class="mt-2 text-sm">{{ q.message }}</p>
-                <p v-else-if="q.message" class="mt-1 text-sm text-muted">{{ q.message }}</p>
-                <div v-if="q.state === 'conflict'" class="mt-3 flex flex-wrap gap-2 text-sm">
+                <p v-else-if="q.message" class="mt-1 text-sm text-muted">{{ q.message }} <a v-if="q.leadId" :href="`/leads/${q.leadId}`" class="text-brand underline">Open the lead</a></p>
+                <template v-if="q.state === 'conflict' && q.needsReason">
+                    <ul class="mt-2 space-y-1 rounded-lg bg-bg p-2 text-sm">
+                        <li v-for="(m, i) in q.matches" :key="i"><span class="font-medium">{{ m.name }}</span> <span class="text-muted">· {{ m.detail }}</span></li>
+                    </ul>
+                    <form class="mt-3 grid gap-2 text-sm" @submit.prevent="reasons[q.id]?.trim() && resolve(q, 'keep', { duplicate_reason: reasons[q.id].trim() })">
+                        <label :for="`why-${q.id}`" class="font-medium">Not the same? Say why, and it is saved</label>
+                        <input :id="`why-${q.id}`" v-model="reasons[q.id]" maxlength="250" class="rounded-lg border border-line bg-card px-3 py-2" placeholder="e.g. a different doctor at the same hospital" />
+                        <div class="flex flex-wrap gap-2">
+                            <button type="submit" class="rounded-lg bg-brand px-3 py-1.5 font-medium text-brand-ink" :disabled="!reasons[q.id]?.trim()">Save anyway</button>
+                            <button type="button" class="rounded-lg border border-line px-3 py-1.5" @click="resolve(q, 'discard')">Discard mine</button>
+                        </div>
+                    </form>
+                </template>
+                <div v-else-if="q.state === 'conflict'" class="mt-3 flex flex-wrap gap-2 text-sm">
                     <button v-if="q.canKeepMine" type="button" class="rounded-lg bg-brand px-3 py-1.5 font-medium text-brand-ink" @click="resolve(q, 'keep')">Keep mine as a separate activity</button>
                     <button type="button" class="rounded-lg border border-line px-3 py-1.5" @click="resolve(q, 'discard')">{{ q.canKeepMine ? 'Discard mine' : 'OK, discard mine' }}</button>
                 </div>
