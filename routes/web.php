@@ -31,6 +31,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SerialController;
+use App\Http\Controllers\StewardController;
 use App\Http\Controllers\TargetController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\TodayController;
@@ -152,6 +153,10 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
 
     // Universe, the market master (section 23.2). Fit rules are Admin's, checked in the controller.
     Route::get('/universe', [UniverseController::class, 'index'])->name('universe.index');
+    // the steward queue: duplicate hospitals and doctors (section 23.5); Admin, Sales Support, NSM
+    Route::get('/universe/steward', [StewardController::class, 'index'])->name('universe.steward');
+    Route::post('/universe/steward/merge', [StewardController::class, 'merge'])->name('universe.steward.merge');
+    Route::post('/universe/steward/different', [StewardController::class, 'dismiss'])->name('universe.steward.dismiss');
     Route::get('/universe/fit-rules', [UniverseController::class, 'rules'])->name('universe.rules');
     Route::post('/universe/fit-rules/{principal}', [UniverseController::class, 'saveRule'])->whereNumber('principal')->name('universe.rules.save');
     Route::get('/universe/{account}', [UniverseController::class, 'show'])->whereNumber('account')->name('universe.show');

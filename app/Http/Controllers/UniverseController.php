@@ -16,6 +16,7 @@ use App\Models\Principal;
 use App\Models\UniverseSegment;
 use App\Models\User;
 use App\Services\FitScores;
+use App\Services\Steward;
 use App\Services\UniverseQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,6 +55,7 @@ class UniverseController extends Controller
             ->get(['account_fit_scores.account_id', 'account_fit_scores.principal_id'])->groupBy('account_id');
 
         return Inertia::render('Universe/Index', [
+            'steward' => Steward::may($user),
             'counts' => [
                 'hospitals' => Account::query()->visibleTo($user)->count(),
                 'doctors' => Doctor::query()->visibleTo($user)->count(),

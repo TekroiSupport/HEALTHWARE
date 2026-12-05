@@ -12,6 +12,7 @@ use App\Models\Doctor;
 use App\Models\DoctorConsent;
 use App\Models\Lookup;
 use App\Models\User;
+use App\Services\Steward;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,8 +76,11 @@ class DoctorController extends Controller
         ]);
     }
 
-    public function show(Request $request, int $doctor): Response
+    public function show(Request $request, int $doctor): Response|RedirectResponse
     {
+        if (! Doctor::whereKey($doctor)->exists() && ($kept = Steward::mergedInto('doctor', $doctor)) !== null) {
+            return redirect()->route('doctors.show', $kept)->with('status', 'That doctor was merged into this one.');
+        }
         $user = $request->user();
         $d = $this->visible($request, $doctor)->load(['accounts.cluster.region:id,name', 'consents.recorder:id,name']);
         $labels = $this->labels();

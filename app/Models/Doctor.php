@@ -65,4 +65,12 @@ class Doctor extends Model
     {
         return $this->hasMany(Activity::class);
     }
+
+    /**
+     * @return HasMany<Opportunity, $this>
+     */
+    public function opportunities(): HasMany
+    {
+        return $this->hasMany(Opportunity::class);
+    }
 }

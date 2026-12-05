@@ -8,6 +8,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 const props = defineProps({
+    steward: { type: Boolean, default: false },
     counts: { type: Object, required: true },
     groups: { type: Array, required: true },
     filters: { type: Object, required: true },
@@ -62,7 +63,7 @@ const bandTone = { Prospect: 'bg-brand text-brand-ink', 'Watch list': 'bg-warn-s
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="text-2xl font-semibold">Universe</h1>
-            <p class="mt-1 text-muted">{{ n(counts.hospitals) }} {{ counts.hospitals === 1 ? 'hospital' : 'hospitals' }} · {{ n(counts.doctors) }} {{ counts.doctors === 1 ? 'doctor' : 'doctors' }} in your scope · filters combine (AND across groups)</p>
+            <p class="mt-1 text-muted">{{ n(counts.hospitals) }} {{ counts.hospitals === 1 ? 'hospital' : 'hospitals' }} · {{ n(counts.doctors) }} {{ counts.doctors === 1 ? 'doctor' : 'doctors' }} in your scope · filters combine (AND across groups)<template v-if="steward"> · <Link href="/universe/steward" class="text-brand underline">Steward queue: possible duplicates</Link></template></p>
         </div>
         <label class="flex items-center gap-2 text-sm">Fit for
             <select class="rounded-lg border border-line bg-card px-2 py-1.5" :value="principal?.id" @change="go({ principal: $event.target.value, page: undefined })">

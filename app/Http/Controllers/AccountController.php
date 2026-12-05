@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Sap\DocumentType;
 use App\Sap\SapAccountFinancials;
 use App\Services\AccountSummaries;
+use App\Services\Steward;
 use App\Services\Territory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -144,8 +145,11 @@ class AccountController extends Controller
         return redirect()->route('accounts.show', $account)->with('status', 'Account created.');
     }
 
-    public function show(Request $request, int $account): Response
+    public function show(Request $request, int $account): Response|RedirectResponse
     {
+        if (! Account::whereKey($account)->exists() && ($kept = Steward::mergedInto('account', $account)) !== null) {
+            return redirect()->route('accounts.show', $kept)->with('status', 'That hospital was merged into this one.');
+        }
         $a = $this->visible($request, $account)->load(['cluster.region:id,name', 'owner:id,name', 'departments', 'doctors.consents']);
         $opportunities = Opportunity::query()->visibleTo($request->user())->where('account_id', $a->id)
             ->with(['principal:id,name', 'owner:id,name'])->orderByDesc('created_at')->limit(50)->get()
