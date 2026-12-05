@@ -18,7 +18,7 @@ Clickable prototype for flow review: https://sivapolu.github.io/hwpl-crm-prototy
 
 ## Status
 
-Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders, Admin, the Clinical Apps desk, messaging (email and WhatsApp), follow-up drafts and the daily digest (Phase 9). Still to come: the rest of Phase 9 (nightly reconciliation, Account 360 summary, Ask TEKAI) and the automatic deploy.
+Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders, Admin, the Clinical Apps desk, messaging (email and WhatsApp), follow-up drafts, the daily digest and nightly reconciliation with SAP (Phase 9). Still to come: the rest of Phase 9 (Account 360 summary, Ask TEKAI) and the automatic deploy.
 
 ## Run it locally
 
@@ -72,7 +72,7 @@ php artisan queue:restart
 1. `.env` from `.env.example`: database, SAP (SQL read and Service Layer), SMS, mail, WhatsApp. Then `php artisan key:generate`.
 2. Two services:
    - `php artisan queue:work`: posts to SAP and sends notifications;
-   - `php artisan schedule:work` (or `schedule:run` every minute): SAP syncs, reminders, escalations, the forecast freeze, report push, fit scores, tender reminders, follow-up drafts and the daily digest.
+   - `php artisan schedule:work` (or `schedule:run` every minute): SAP syncs, reminders, escalations, the forecast freeze, report push, fit scores, tender reminders, follow-up drafts, the daily digest and the nightly check against SAP.
 3. Territory: `php artisan crm:import-territory territory.csv --apply` (below).
 4. SAP copies: `php artisan crm:sync-items --full`, `php artisan crm:sync-partners --full`, `php artisan crm:sync-sales-employees`, then `php artisan crm:seed-gst-rates --apply`.
 5. The first Admin user, with `crm:create-user` (below). Everyone else is created by Admin on the Admin screen.

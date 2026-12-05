@@ -102,4 +102,11 @@ return [
 
     /* The daily digest goes out at this time each morning (docs/SPEC.md section 17). */
     'digest_time' => env('CRM_DIGEST_TIME', '07:30'),
+
+    /*
+     * Nightly reconciliation (docs/SPEC.md section 6): how far back postings are checked against
+     * SAP, and how long a posting may wait in the queue before it is listed.
+     */
+    'reconcile_days' => (int) env('CRM_RECONCILE_DAYS', 35),
+    'reconcile_stuck_minutes' => (int) env('CRM_RECONCILE_STUCK_MINUTES', 60),
 ];

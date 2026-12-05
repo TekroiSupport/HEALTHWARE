@@ -4,8 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Domain\Identity\Role;
 use App\Domain\Posting\QueueStatus;
+use App\Domain\Posting\Reconciliation;
 use App\Models\QueueItem;
+use App\Models\ReconciliationIssue;
+use App\Models\ReconciliationRun;
 use App\Models\User;
+use App\Sap\DocumentType;
 use App\Services\CrmQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +27,10 @@ class NotYetPostedController extends Controller
 
     public function index(Request $request): Response
     {
-        $show = $request->query('show') === 'posted' ? 'posted' : 'open';
+        $show = in_array($request->query('show'), ['posted', 'check'], true) ? (string) $request->query('show') : 'open';
+        if ($show === 'check') {
+            return $this->check($request);
+        }
 
         $items = self::visibleTo($request->user())
             ->when(
@@ -53,6 +60,40 @@ class NotYetPostedController extends Controller
             'items' => $items,
             'show' => $show,
             'canRepost' => self::mayRepost($request->user()),
+        ]);
+    }
+
+    /**
+     * The nightly check against SAP (section 6): the last run's differences the person may see,
+     * and the last fortnight's runs.
+     */
+    private function check(Request $request): Response
+    {
+        $user = $request->user();
+        $run = ReconciliationRun::latest('ran_at')->latest('id')->first();
+        $visible = self::visibleTo($user)->pluck('id')->flip();
+        $everything = $user->dataScope()->isEverything();
+        $issues = $run === null ? collect() : $run->issues()->with('item.user:id,name')->orderBy('id')->limit(500)->get()
+            ->filter(fn (ReconciliationIssue $i) => $i->queue_item_id === null ? $everything : isset($visible[$i->queue_item_id]))
+            ->values()
+            ->map(fn (ReconciliationIssue $i) => [
+                'id' => $i->id, 'code' => $i->code, 'label' => Reconciliation::LABELS[$i->code] ?? $i->code,
+                'what' => DocumentType::from($i->doc_type)->label(),
+                'record' => $i->item ? $i->item->record_type.' #'.$i->item->record_id : null,
+                'by' => $i->item?->user?->name, 'docNum' => $i->item?->sap_docnum, 'sapKey' => $i->sap_key, 'crmId' => $i->crm_uuid,
+                'crmTotal' => $i->crm_total, 'sapTotal' => $i->sap_total, 'detail' => $i->detail,
+                'itemId' => $i->queue_item_id, 'failed' => $i->code === Reconciliation::FAILED,
+            ]);
+
+        return Inertia::render('NotYetPosted/Index', [
+            'items' => [], 'show' => 'check', 'canRepost' => self::mayRepost($user),
+            'check' => [
+                'run' => $run ? ['ranAt' => $run->ran_at->format('d M, H:i'), 'checked' => $run->checked, 'summary' => $run->summary, 'error' => $run->error, 'differences' => $run->differences] : null,
+                'issues' => $issues,
+                'history' => ReconciliationRun::latest('ran_at')->latest('id')->limit(14)->get()->map(fn (ReconciliationRun $r) => [
+                    'id' => $r->id, 'ranAt' => $r->ran_at->format('d M'), 'checked' => $r->checked, 'differences' => $r->differences, 'error' => $r->error !== null,
+                ]),
+            ],
         ]);
     }
 
