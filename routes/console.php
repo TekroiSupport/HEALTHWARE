@@ -35,3 +35,6 @@ Schedule::command('crm:draft-follow-ups')->dailyAt('03:10')->timezone(config('ap
 
 // the daily digest (docs/SPEC.md section 17; prototype "Daily digest · 07:30")
 Schedule::command('crm:send-digests')->dailyAt(config('crm.digest_time'))->timezone(config('app.timezone'))->withoutOverlapping();
+
+// the CRM's postings against SAP, each night (docs/SPEC.md section 6)
+Schedule::command('crm:reconcile')->dailyAt('02:40')->timezone(config('app.timezone'))->withoutOverlapping();

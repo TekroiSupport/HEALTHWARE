@@ -188,6 +188,15 @@ Table `crm_queue`: `id, uuid, user_id, doc_type, operation (create|update), reco
 
 Documents the CRM posts: BP (create lead BP, update Region/Cluster/contacts, convert L → C), Sales Quotation (OQUT), Sales Order (ORDR, from the quotation), demo dispatch and demo return (inventory transfers OWTR between the unit's demo warehouse and the customer-place demo warehouse, as HWPL moves demo units today), equipment card update (OINS) with installation details, and activity attachments where a document must sit in SAP. One payload mapper per document in `app/Sap/Payloads/`, each with a snapshot test.
 
+As built (nightly reconciliation, Phase 9d): `crm:reconcile` runs at 02:40 and keeps each run and what it found (Not yet posted → "Checked against SAP"):
+
+- **Every posting of the last `CRM_RECONCILE_DAYS` (35)** is looked up in SAP by its `U_CRMUUID`. It must be found, under the number the queue recorded, not cancelled. A quotation's or sales order's lines must total the CRM's net (before GST) within ₹1: the quotation version's net, the Proforma Invoice's for a sales order from it, the lines' for a dealer order.
+- **The queue**: failed postings, and postings waiting more than `CRM_RECONCILE_STUCK_MINUTES` (60).
+- **Strangers**: SAP documents of those weeks carrying a CRM id the CRM's queue does not hold.
+- **Revenue** is not compared: the CRM reads every revenue figure from SAP's invoices and credit notes (section 16).
+- **Who sees it**: everyone with Not yet posted sees the differences on their own scope's postings; national roles see all, and the strangers. Admin and Sales Support are told in the app when a run finds differences or cannot read SAP.
+- **When it cannot run**: a missing `U_CRMUUID` field says to run `sap:preflight`. Any other failure to read SAP says so on screen, without server details (they go to the log), and only the queue's findings are kept.
+
 ## 7. Selling flow
 
 `Marketing event / lead source → Lead capture → Region allocation → RM assigns → Sales Exec → Hospital and doctor profiling → Qualification → Opportunity → Activities / Demo / Quotations → Win / Loss → Order in SAP → Invoice and reconciliation`
