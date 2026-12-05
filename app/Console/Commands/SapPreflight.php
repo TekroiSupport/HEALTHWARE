@@ -68,7 +68,7 @@ class SapPreflight extends Command
                 $missing[] = "{$f['table']}.U_{$f['name']}";
             }
         }
-        $this->row($missing === [], 'User fields (manifest)', $missing === [] ? count($manifest['userFields']).' present' : count($missing).' missing: '.implode(', ', $missing).'. Run sap:setup (consultant).');
+        $this->row($missing === [], 'User fields (manifest)', $missing === [] ? count($manifest['userFields']).' present' : count($missing).' missing: '.implode(', ', $missing).'. The SAP consultant creates them from sap-setup/manifest.json.');
 
         $tables = array_flip($sap->userTables());
         $missingTables = array_values(array_filter(array_column($manifest['userTables'], 'name'), fn ($t) => ! isset($tables[$t])));

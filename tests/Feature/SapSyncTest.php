@@ -114,7 +114,7 @@ class SapSyncTest extends TestCase
     {
         config(['crm.sap_lead_series' => null]);
         $this->artisan('sap:preflight')
-            ->expectsOutputToContain('Run sap:setup (consultant)')
+            ->expectsOutputToContain('The SAP consultant creates them from sap-setup/manifest.json.')
             ->expectsOutputToContain('CRM_SAP_LEAD_SERIES is not set')
             ->expectsOutputToContain('missing: RW Equipment MSP, RW Spares MSP, RW Accessories MSP, RW Consumables MSP')
             ->expectsOutputToContain('fix the FAIL rows first')
