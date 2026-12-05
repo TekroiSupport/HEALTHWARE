@@ -50,4 +50,16 @@ class SyncRulesTest extends TestCase
         $this->assertSame('This week plan changed while you were offline: it is now returned. Your decision was not applied.', S::planDecisionConflict('RETURNED', 'Returned')['message']);
         $this->assertFalse(S::planDecisionConflict('APPROVED', 'Approved')['canKeepMine']);
     }
+
+    public function test_a_new_lead_that_looks_like_a_record_already_there(): void
+    {
+        $m = ['kind' => 'lead', 'name' => 'Dr. Rao', 'detail' => 'Rao Clinic · Assigned · owner Anand', 'url' => '/leads/1'];
+        $this->assertNull(S::newLeadConflict([], null));
+        $this->assertNull(S::newLeadConflict([$m], 'A different Dr. Rao'));
+        $c = S::newLeadConflict([$m], '  ');
+        $this->assertSame(['This looks like a record already in the CRM.', true, true], [$c['message'], $c['canKeepMine'], $c['needsReason']]);
+        $this->assertSame([['kind' => 'lead', 'name' => 'Dr. Rao', 'detail' => 'Rao Clinic · Assigned · owner Anand']], $c['matches']);
+        $this->assertSame('This looks like 7 records already in the CRM.', S::newLeadConflict(array_fill(0, 7, $m), null)['message']);
+        $this->assertCount(5, S::newLeadConflict(array_fill(0, 7, $m), null)['matches']);
+    }
 }
