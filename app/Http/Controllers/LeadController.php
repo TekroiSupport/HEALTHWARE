@@ -21,6 +21,7 @@ use App\Models\SapPartner;
 use App\Models\User;
 use App\Services\Leads;
 use App\Services\Territory;
+use App\Support\Like;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -94,7 +95,7 @@ class LeadController extends Controller
                 $mobile = MobileNumber::normalise($search);
                 $mobile !== null
                     ? $q->where('mobile', $mobile)
-                    : $q->where(fn ($q) => $q->where('contact_name', 'like', "%{$search}%")->orWhere('hospital_name', 'like', "%{$search}%"));
+                    : $q->where(fn ($q) => $q->where('contact_name', 'like', Like::contains($search))->orWhere('hospital_name', 'like', Like::contains($search)));
             })
             ->orderByDesc('created_at')
             ->paginate(self::PAGE_SIZE)

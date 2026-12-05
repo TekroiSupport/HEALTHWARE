@@ -204,7 +204,7 @@ final class DealerReports
     {
         $byDealer = $by->role === Role::Dealer;
         abort_unless($byDealer ? $sr->dealer_card_code === $by->dealer_card_code : $this->mayHandle($by, $sr->owner_id), 403);
-        if ($engineerId !== null && ($byDealer || ! User::whereKey($engineerId)->where('active', true)->where('role', '!=', Role::Dealer->value)->exists())) {
+        if ($engineerId !== null && ($byDealer || ! User::whereKey($engineerId)->where('company', $by->company)->where('active', true)->where('role', '!=', Role::Dealer->value)->exists())) {
             throw ValidationException::withMessages(['engineer_id' => 'Choose a Healthware person.']);
         }
         if (($problem = DealerRequests::serviceProblem($sr->status, $to, $byDealer, $note)) !== null) {

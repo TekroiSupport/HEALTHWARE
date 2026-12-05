@@ -62,6 +62,8 @@ class Steward
             }
             $column = "{$kind}_id";
             $moved = [];
+            // the kept doctor's consent stands: the other record's grants must not widen it
+            $consentBefore = $kind === 'doctor' ? $kept->load('consents')->consentNow() : [];
 
             // rows that would collide with the kept record's: the kept one's stay
             foreach (RecordMerge::UNIQUE[$kind] as $table => $others) {
@@ -95,6 +97,17 @@ class Steward
                 $n = DB::table('messages')->where('recipient_type', 'doctor')->where('recipient_id', $mergedId)->update(['recipient_id' => $keptId]);
                 if ($n) {
                     $moved['messages'] = $n;
+                }
+            }
+
+            if ($kind === 'doctor') {
+                $after = $kept->load('consents')->consentNow();
+                foreach ($consentBefore as $channel => $was) {
+                    if ($after[$channel]['granted'] !== $was['granted']) {
+                        // a new entry, never an edit (the ledger is append-only)
+                        $kept->consents()->create(['channel' => $channel, 'granted' => $was['granted'], 'source' => 'OTHER',
+                            'remarks' => "Records merged ({$merged->name}): the kept record's consent stands.", 'recorded_by' => $by->id, 'recorded_at' => now()]);
+                    }
                 }
             }
 

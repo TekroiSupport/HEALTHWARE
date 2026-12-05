@@ -13,6 +13,7 @@ use App\Models\SapItem;
 use App\Services\AdminOverview;
 use App\Services\Audit;
 use App\Services\Settings;
+use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -86,8 +87,8 @@ class AdminMastersController extends Controller
         $principal = (string) $request->query('principal', '');
         $only = in_array($request->query('only'), ['no_msp', 'no_gst', 'no_product'], true) ? $request->query('only') : null;
         $page = SapItem::where('company', $request->user()->company)->where('active', true)
-            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('item_code', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('name', 'like', '%'.addcslashes($q, '%_\\').'%')
-                ->orWhere('part_number', 'like', '%'.addcslashes($q, '%_\\').'%')))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('item_code', 'like', Like::contains($q))->orWhere('name', 'like', Like::contains($q))
+                ->orWhere('part_number', 'like', Like::contains($q))))
             ->when($principal !== '', fn ($b) => $b->where('principal_code', $principal))
             ->when($only === 'no_msp', fn ($b) => $b->whereNull('msp'))
             ->when($only === 'no_gst', fn ($b) => $b->whereNull('gst_rate'))

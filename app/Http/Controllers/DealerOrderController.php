@@ -16,6 +16,7 @@ use App\Models\SapItem;
 use App\Models\User;
 use App\Services\DealerOrders;
 use App\Services\DealerPrices;
+use App\Support\Like;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -109,7 +110,8 @@ class DealerOrderController extends Controller
                     'id' => $l->id, 'itemCode' => $l->item_code, 'name' => $l->name, 'partNumber' => $l->part_number,
                     'quantity' => (float) $l->quantity, 'mrp' => (float) $l->mrp, 'msp' => $seesMsp && $l->msp !== null ? (float) $l->msp : null,
                     'price' => (float) $l->unit_price, 'endUserPrice' => $l->end_user_price === null ? null : (float) $l->end_user_price,
-                    'belowMsp' => $l->msp !== null && (float) $l->unit_price < (float) $l->msp,
+                    // never for a dealer, who must not learn MSP by probing prices
+                    'belowMsp' => $seesMsp && $l->msp !== null && (float) $l->unit_price < (float) $l->msp,
                     'linked' => (float) $l->links->sum('quantity'),
                     'links' => $l->links->map(fn (DealerOrderLink $k) => ['id' => $k->id, 'quantity' => (float) $k->quantity, 'po' => ['id' => $k->poLine->po->id, 'ref' => $k->poLine->po->reference(), 'organisation' => $k->poLine->po->organisation, 'poNumber' => $k->poLine->po->po_number]])->values(),
                 ])->values(),
@@ -192,7 +194,7 @@ class DealerOrderController extends Controller
         $user = $request->user();
         $seesMsp = $user->role->seesMsp();
         $items = SapItem::where('company', $user->company)->where('active', true)
-            ->when($q !== '', fn ($b) => $b->where(fn ($b) => $b->where('name', 'like', "%{$q}%")->orWhere('item_code', 'like', "%{$q}%")->orWhere('part_number', 'like', "%{$q}%")))
+            ->when($q !== '', fn ($b) => $b->where(fn ($b) => $b->where('name', 'like', Like::contains($q))->orWhere('item_code', 'like', Like::contains($q))->orWhere('part_number', 'like', Like::contains($q))))
             ->orderBy('name')->limit(25)->get();
         $dealerPrices = [];
         if ($user->role === Role::Dealer) {

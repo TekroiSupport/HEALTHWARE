@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domain\Posting\QueueStatus;
+use App\Jobs\PostQueueItem;
 use App\Models\QueueItem;
 use App\Models\User;
 use App\Sap\DocumentType;
@@ -14,6 +15,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Fakes\FakeSapLookup;
 use Tests\TestCase;
 
@@ -327,5 +330,44 @@ class PostingQueueTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         app(CrmQueue::class)->repost($item);
+    }
+
+    public function test_an_error_while_checking_sap_is_an_attempt_never_a_job_left_posting(): void
+    {
+        $this->sap(fn () => Http::response(['DocEntry' => 812, 'DocNum' => 1045], 201));
+        $this->app->instance(SapDocumentLookup::class, new class implements SapDocumentLookup
+        {
+            public function findByCrmUuid(DocumentType $type, string $uuid): ?array
+            {
+                throw new \RuntimeException('SQLSTATE[HYT00]: Query timeout expired');
+            }
+        });
+
+        $item = $this->queueQuote();
+
+        $this->assertNotSame(QueueStatus::Posting, $item->status);
+        $this->assertStringStartsWith('Could not reach SAP: SQLSTATE[HYT00]', (string) $item->error);
+    }
+
+    public function test_the_sweep_starts_again_what_a_stopped_worker_left_behind(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $make = fn (string $status, int $minutesAgo, int $record) => QueueItem::forceCreate([
+            'uuid' => (string) Str::uuid(), 'user_id' => $user->id, 'doc_type' => 'quotation', 'operation' => 'create',
+            'record_type' => 'quotation_version', 'record_id' => $record, 'record_version' => 1, 'payload' => [], 'status' => $status,
+            'created_at' => now()->subMinutes($minutesAgo), 'updated_at' => now()->subMinutes($minutesAgo),
+        ]);
+        $stuck = $make('posting', 20, 1);       // the worker was stopped mid-posting
+        $orphan = $make('pending', 30, 2);      // nothing queued to post it
+        $busy = $make('posting', 2, 3);         // being posted right now: left alone
+        $fresh = $make('pending', 1, 4);        // just queued: its job is on the way
+
+        $this->assertSame(2, app(QueueWorker::class)->sweep());
+        $this->assertSame(QueueStatus::Pending, $stuck->refresh()->status);
+        $this->assertSame(QueueStatus::Posting, $busy->refresh()->status);
+        Queue::assertPushed(PostQueueItem::class, fn ($j) => in_array($j->queueItemId, [$stuck->id, $orphan->id], true));
+        Queue::assertNotPushed(PostQueueItem::class, fn ($j) => in_array($j->queueItemId, [$busy->id, $fresh->id], true));
+        $this->artisan('crm:queue-sweep')->assertSuccessful();
     }
 }

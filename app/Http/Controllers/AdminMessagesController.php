@@ -8,6 +8,7 @@ use App\Models\MessageTemplate;
 use App\Services\AdminOverview;
 use App\Services\Audit;
 use App\Services\Messenger;
+use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +36,7 @@ class AdminMessagesController extends Controller
         $log = Message::query()->with('template:id,title', 'sender:id,name')->where('company', $admin->company)
             ->when($filters['channel'] ?? null, fn ($q, $v) => $q->where('channel', $v))
             ->when($filters['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
-            ->when($filters['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('recipient_name', 'like', '%'.addcslashes($v, '%_\\').'%')->orWhere('address', 'like', '%'.addcslashes($v, '%_\\').'%')))
+            ->when($filters['q'] ?? null, fn ($q, $v) => $q->where(fn ($w) => $w->where('recipient_name', 'like', Like::contains($v))->orWhere('address', 'like', Like::contains($v))))
             ->latest('id')->limit(200)->get();
         $counts = Message::where('company', $admin->company)->where('created_at', '>=', now()->subDays(30))
             ->select('status', DB::raw('count(*) as n'))->groupBy('status')->pluck('n', 'status');

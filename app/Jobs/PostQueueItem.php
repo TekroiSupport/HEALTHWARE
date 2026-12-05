@@ -16,6 +16,9 @@ class PostQueueItem implements ShouldQueue
 
     public int $tries = 1;
 
+    /** Longer than a posting can take: a Service Layer login and a request of SAP_SL_TIMEOUT each, and a wait for a session. */
+    public int $timeout = 170;
+
     public function __construct(public readonly int $queueItemId) {}
 
     public function handle(QueueWorker $worker): void

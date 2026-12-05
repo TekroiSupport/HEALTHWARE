@@ -13,6 +13,7 @@ use App\Models\Lookup;
 use App\Models\User;
 use App\Models\VisitPlan;
 use App\Services\Visits;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -97,7 +98,7 @@ class VisitPlanController extends Controller
         }
 
         $rows = Account::query()->visibleTo($request->user())
-            ->where('accounts.name', 'like', '%'.addcslashes($q, '%_\\').'%')
+            ->where('accounts.name', 'like', Like::contains($q))
             ->with('cluster:id,name')->orderBy('accounts.name')->limit(20)->get(['accounts.id', 'accounts.name', 'accounts.city', 'accounts.cluster_id']);
 
         return response()->json($rows->map(fn (Account $a) => ['id' => $a->id, 'name' => $a->name, 'sub' => trim(($a->city ?? '').' · '.($a->cluster?->name ?? ''), ' ·')])->values());

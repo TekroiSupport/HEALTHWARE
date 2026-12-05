@@ -61,6 +61,8 @@ return [
         'driver' => env('SMS_DRIVER', 'log'),
         'sender_id' => env('SMS_SENDER_ID', 'HWPLCR'),
         'otp_template_id' => env('SMS_OTP_TEMPLATE_ID'),
+        // the log driver refuses in production unless this is set, for a trial on the real server before any real user
+        'log_in_production' => (bool) env('SMS_LOG_IN_PRODUCTION', false),
     ],
 
     /*

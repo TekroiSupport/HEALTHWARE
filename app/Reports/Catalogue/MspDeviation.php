@@ -41,12 +41,14 @@ class MspDeviation extends Report
 
     public function columns(User $user): array
     {
-        return [
+        return array_values(array_filter([
             ['key' => 'approvedOn', 'label' => 'Approved', 'type' => 'date'], ['key' => 'quote', 'label' => 'Quotation'], ['key' => 'account', 'label' => 'Account'],
             ['key' => 'owner', 'label' => 'Owner'], ['key' => 'item', 'label' => 'Item'], ['key' => 'quantity', 'label' => 'Qty', 'type' => 'number'],
-            ['key' => 'msp', 'label' => 'MSP', 'type' => 'money'], ['key' => 'net', 'label' => 'Net unit', 'type' => 'money'],
+            // MSP itself only for the roles that see it [D3]; the others see how far below it a line went
+            $user->role->seesMsp() ? ['key' => 'msp', 'label' => 'MSP', 'type' => 'money'] : null,
+            ['key' => 'net', 'label' => 'Net unit', 'type' => 'money'],
             ['key' => 'below', 'label' => '% below MSP', 'type' => 'percent'], ['key' => 'reason', 'label' => 'Reason'], ['key' => 'approver', 'label' => 'Approved by'],
-        ];
+        ]));
     }
 
     public function run(User $user, ReportFilters $f): array
@@ -59,13 +61,13 @@ class MspDeviation extends Report
             ->with(['version.opportunity.account', 'version.opportunity.owner', 'version.approvals' => fn ($q) => $q->where('action', 'approve')->with('by:id,name')])
             ->limit(3000)->get();
 
-        $rows = $lines->map(fn (QuoteLine $l) => [
+        $rows = $lines->map(fn (QuoteLine $l) => array_filter([
             'approvedOn' => $l->version->approved_at?->toDateString(), 'quote' => "{$l->version->quote_no} v{$l->version->version}", 'quoteId' => $l->version->id,
             'account' => $l->version->opportunity->account->name, 'owner' => $l->version->opportunity->owner?->name,
-            'item' => $l->name, 'quantity' => (float) $l->quantity, 'msp' => $l->msp === null ? null : (float) $l->msp, 'net' => (float) $l->net_unit,
+            'item' => $l->name, 'quantity' => (float) $l->quantity, 'msp' => $l->msp === null || ! $user->role->seesMsp() ? null : (float) $l->msp, 'net' => (float) $l->net_unit,
             'below' => (float) $l->below_msp_percent, 'reason' => $l->msp_reason,
             'approver' => $l->version->approvals->sortByDesc('id')->map(fn ($a) => $a->by?->name.' ('.$a->step_role.')')->first(),
-        ])->sortByDesc('below')->values()->all();
+        ], fn ($v, $k) => $k !== 'msp' || $user->role->seesMsp(), ARRAY_FILTER_USE_BOTH))->sortByDesc('below')->values()->all();
 
         return ['rows' => $rows, 'totals' => ['quote' => count($rows).' lines', 'below' => $rows === [] ? null : round(array_sum(array_column($rows, 'below')) / count($rows), 1)],
             'notes' => ['The % below MSP total is the average of the lines.']];

@@ -12,6 +12,7 @@ use App\Models\Lookup;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Library;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +48,7 @@ class LibraryController extends Controller
         $filtered = (clone $base)
             ->when($type, fn (Builder $b) => $b->where('type', $type))
             ->when($principal, fn (Builder $b) => $b->where('principal_id', $principal))
-            ->when($q !== '', fn (Builder $b) => $b->where('title', 'like', '%'.addcslashes($q, '%_\\').'%'));
+            ->when($q !== '', fn (Builder $b) => $b->where('title', 'like', Like::contains($q)));
         $total = (clone $filtered)->count();
         $items = $filtered->with(['current', 'principal:id,name'])->withCount('downloads')
             ->orderByRaw('CASE WHEN EXISTS (SELECT 1 FROM library_pins p WHERE p.library_item_id = library_items.id AND p.user_id = ?) THEN 0 ELSE 1 END', [$user->id])
@@ -198,7 +199,7 @@ class LibraryController extends Controller
         if (mb_strlen($q) < 2) {
             return response()->json([]);
         }
-        $rows = Doctor::query()->visibleTo($request->user())->where('doctors.name', 'like', '%'.addcslashes($q, '%_\\').'%')
+        $rows = Doctor::query()->visibleTo($request->user())->where('doctors.name', 'like', Like::contains($q))
             ->with(['consents', 'accounts:id,name'])->orderBy('doctors.name')->limit(15)->get();
 
         return response()->json($rows->map(function (Doctor $d) {

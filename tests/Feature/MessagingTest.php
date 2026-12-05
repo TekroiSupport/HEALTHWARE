@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Identity\Role;
 use App\Http\Middleware\EnsureTwoFactorPassed;
+use App\Jobs\SendMessage;
 use App\Messaging\CloudWhatsAppSender;
 use App\Messaging\WhatsAppSender;
 use App\Models\AuditLog;
@@ -14,8 +15,11 @@ use App\Models\MessageTemplate;
 use App\Models\User;
 use App\Notifications\Escalation;
 use App\Services\Messenger;
+use App\Sms\LogSmsSender;
+use App\Sms\SmsFailed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -196,5 +200,49 @@ class MessagingTest extends TestCase
     {
         $dealer = User::factory()->role(Role::Dealer)->create(['email' => 'dealer@example.com']);
         $this->as($dealer)->get('/my-notifications')->assertOk();
+    }
+
+    public function test_consent_and_the_template_are_checked_again_when_it_goes(): void
+    {
+        Queue::fake();
+        $this->consent('whatsapp', true);
+        $vars = ['doctor' => 'Dr. Kavitha', 'quote' => 'QT-1', 'exec' => 'Anand'];
+        $m = app(Messenger::class)->toDoctor($this->exec, $this->doctor, 'whatsapp', 'quote_follow_up', $vars);
+        $this->consent('whatsapp', false);   // withdrawn while it waited
+        (new SendMessage($m->id))->handle(app(WhatsAppSender::class));
+        $this->assertSame(['failed', "Not sent: the doctor's consent for this channel was withdrawn before it went."], [$m->refresh()->status, $m->error]);
+
+        $this->consent('whatsapp', true);
+        $m2 = app(Messenger::class)->toDoctor($this->exec, $this->doctor, 'whatsapp', 'quote_follow_up', $vars);
+        $this->followUp->update(['active' => false]);
+        (new SendMessage($m2->id))->handle(app(WhatsAppSender::class));
+        $this->assertSame(['failed', 'Not sent: the template was switched off before it went.'], [$m2->refresh()->status, $m2->error]);
+    }
+
+    public function test_in_production_nothing_is_sent_to_the_log(): void
+    {
+        $this->consent('whatsapp', true);
+        $this->app->detectEnvironment(fn () => 'production');
+        try {
+            $m = app(Messenger::class)->toDoctor($this->exec, $this->doctor, 'whatsapp', 'quote_follow_up', ['doctor' => 'Dr. K', 'quote' => 'QT-1', 'exec' => 'Anand'])->refresh();
+            $this->assertSame(['failed', 'Not sent: WhatsApp is not connected yet (WHATSAPP_DRIVER=log).'], [$m->status, $m->error]);
+
+            $this->exec->update(['notify_email' => true]);
+            config(['mail.default' => 'log']);
+            $this->exec->notify(new Escalation('T', 'B', '/'));
+            $this->assertSame('Not sent: email is not set up on the server (MAIL_MAILER).', Message::where('channel', 'email')->sole()->error);
+
+            // sign-in codes never go to the log in production, unless a trial says so
+            try {
+                (new LogSmsSender)->send('+919800000002', '123456 is your code');
+                $this->fail('a sign-in code went to the log in production');
+            } catch (SmsFailed $e) {
+                $this->assertStringStartsWith('Sign-in codes cannot be sent', $e->getMessage());
+            }
+            config(['services.sms.log_in_production' => true]);
+            (new LogSmsSender)->send('+919800000002', '123456 is your code');
+        } finally {
+            $this->app->detectEnvironment(fn () => 'testing');
+        }
     }
 }

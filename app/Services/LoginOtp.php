@@ -76,10 +76,14 @@ final class LoginOtp
             now()->getTimestamp(),
         );
 
+        // conditional updates, so two requests at once can neither use a code twice nor go past the attempts allowed
         if ($result === OtpResult::Ok) {
-            DB::table('login_otps')->where('id', $row->id)->update(['used_at' => now()]);
+            $taken = DB::table('login_otps')->where('id', $row->id)->whereNull('used_at')->where('attempts', '<', OtpPolicy::MAX_ATTEMPTS)->update(['used_at' => now()]);
+            if ($taken === 0) {
+                return OtpResult::Used;
+            }
         } elseif ($result === OtpResult::Wrong) {
-            DB::table('login_otps')->where('id', $row->id)->increment('attempts');
+            DB::table('login_otps')->where('id', $row->id)->where('attempts', '<', OtpPolicy::MAX_ATTEMPTS)->increment('attempts');
         }
 
         return $result;

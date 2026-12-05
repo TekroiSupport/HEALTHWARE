@@ -66,14 +66,15 @@ final class Dashboards
         $turnaround = $this->medianHours($user);
         $demos = $this->demoConversion($user);
         $visits = (new Travel)->run($user, $f)['totals'];
-        $belowValue = array_sum(array_map(fn ($r) => $r['msp'] !== null ? max(0, $r['msp'] - $r['net']) * $r['quantity'] : 0, $msp['rows']));
+        // the value below MSP comes from MSP itself: only for the roles that see it [D3]
+        $belowValue = $user->role->seesMsp() ? array_sum(array_map(fn ($r) => ($r['msp'] ?? null) !== null ? max(0, $r['msp'] - $r['net']) * $r['quantity'] : 0, $msp['rows'])) : null;
 
         return [
             'pipeline' => ['standard' => $stage(Stage::open()), 'robotic' => $stage(Stage::openRobotic()),
                 'weighted' => round($open->sum(fn ($o) => $o->weightedValue()), 2)],
             'quotes' => ['rows' => array_slice($quotes['rows'], 0, 6), 'count' => count($quotes['rows']), 'value' => $quotes['totals']['value'] ?? 0.0,
                 'gmPercent' => $quotes['totals']['gmPercent'] ?? null],
-            'msp' => ['rows' => array_slice($msp['rows'], 0, 5), 'lines' => count($msp['rows']), 'below' => round($belowValue, 2)],
+            'msp' => ['rows' => array_slice($msp['rows'], 0, 5), 'lines' => count($msp['rows']), 'below' => $belowValue === null ? null : round($belowValue, 2)],
             'funnel' => array_slice(array_map(fn ($r) => ['source' => $r['source'], 'total' => $r['total'], 'converted' => $r['CONVERTED'], 'conversion' => $r['conversion']], $funnel['rows']), 0, 6),
             'approvals' => ['pending' => $pending, 'medianHours' => $turnaround],
             'demos' => $demos,

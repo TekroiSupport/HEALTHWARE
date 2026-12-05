@@ -135,7 +135,10 @@ class StewardTest extends TestCase
 
         $kept->refresh();
         $this->assertSame('ramesh@example.com', $kept->email);
-        $this->assertTrue($kept->load('consents')->consentNow()['whatsapp']['granted']);
+        // the kept record's consent stands: the other record's grant does not widen it (a new ledger entry says so)
+        $this->assertFalse($kept->load('consents')->consentNow()['whatsapp']['granted']);
+        $this->assertStringStartsWith('Records merged (Dr. K. Ramesh)', $kept->consents->sortByDesc('id')->first()->remarks);
+        $this->assertSame(2, $kept->consents->count());   // the moved grant is kept, never edited
         $this->assertSame($kept->id, Message::sole()->recipient_id);
         $this->assertSame([$acc->id], $kept->accounts()->pluck('accounts.id')->all());
         $this->as($this->exec)->get("/doctors/{$other->id}")->assertRedirect("/doctors/{$kept->id}");

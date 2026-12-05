@@ -13,6 +13,7 @@ use App\Models\DoctorConsent;
 use App\Models\Lookup;
 use App\Models\User;
 use App\Services\Steward;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,7 +60,7 @@ class DoctorController extends Controller
             ->when($filter === 'whatsapp', fn (Builder $q) => $q->whereIn('doctors.id', $this->latestGranted('whatsapp')))
             ->when($search !== '', fn (Builder $q) => $mobile !== null
                 ? $q->where('mobile', $mobile)
-                : $q->where('name', 'like', '%'.$search.'%'))
+                : $q->where('name', 'like', Like::contains($search)))
             ->with(['accounts:id,name,city', 'consents'])
             ->withMax(['activities as last_contact_at' => fn ($q) => $q->where('status', 'COMPLETED')], 'starts_at')
             ->orderBy('name')

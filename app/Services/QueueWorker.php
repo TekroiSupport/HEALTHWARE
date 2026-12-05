@@ -43,6 +43,10 @@ final class QueueWorker
         if ($this->mustWait($item)) {
             // not an attempt: give it back; the job it waits for starts it when it posts
             $item->update(['status' => QueueStatus::Pending, 'attempts' => $item->attempts - 1]);
+            // that job may have posted while this one was being looked at: then nobody would start it
+            if (! $this->mustWait($item->refresh())) {
+                PostQueueItem::dispatch($item->id);
+            }
 
             return;
         }
@@ -83,6 +87,12 @@ final class QueueWorker
                 : $this->sap->send('PATCH', (string) $path, $payload);
         } catch (SapUnreachable $e) {
             $this->failedAttempt($item, null, $e->getMessage());
+
+            return;
+        } catch (\Throwable $e) {
+            // e.g. SAP's database not answering the U_CRMUUID check: an attempt like any other, never a job left "posting"
+            report($e);
+            $this->failedAttempt($item, null, 'Could not reach SAP: '.mb_substr($e->getMessage(), 0, 200));
 
             return;
         }
@@ -200,6 +210,34 @@ final class QueueWorker
             'next_attempt_at' => now()->addSeconds($decision['delaySeconds']),
         ]);
         PostQueueItem::dispatch($item->id)->delay($decision['delaySeconds']);
+    }
+
+    /**
+     * Jobs left behind: "posting" for longer than a posting can take (the worker was stopped), or
+     * pending and due with nothing queued to post them. They are given back and posted again; the
+     * U_CRMUUID check before every create means SAP never gets a document twice.
+     *
+     * @return int how many were started again
+     */
+    public function sweep(): int
+    {
+        $stuck = QueueItem::where('status', QueueStatus::Posting->value)->where('updated_at', '<', now()->subMinutes(15))->limit(500)->pluck('id');
+        QueueItem::whereIn('id', $stuck)->where('status', QueueStatus::Posting->value)
+            ->update(['status' => QueueStatus::Pending->value, 'next_attempt_at' => null, 'updated_at' => now()]);
+
+        $due = QueueItem::where('status', QueueStatus::Pending->value)
+            ->where(fn ($q) => $q->whereIn('id', $stuck)->orWhere(fn ($q) => $q->where('updated_at', '<', now()->subMinutes(10))
+                ->where(fn ($q) => $q->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()->subMinutes(5)))))
+            ->orderBy('id')->limit(500)->get();
+        $started = 0;
+        foreach ($due as $item) {
+            if (! $this->mustWait($item)) {
+                PostQueueItem::dispatch($item->id);
+                $started++;
+            }
+        }
+
+        return $started;
     }
 
     private function fail(QueueItem $item, string $message): void

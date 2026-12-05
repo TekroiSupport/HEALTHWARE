@@ -36,17 +36,18 @@ final class Toumai
      */
     public function mayWork(User $user, ToumaiProgramme $p): bool
     {
-        if (! $user->role->maySell() || $user->role === Role::Dealer) {
+        // the sales team and the assigned engineer work a programme; other national roles only read it
+        if (! in_array($user->role, [Role::Exec, Role::Rm, Role::Nsm, Role::Support, Role::ClinicalApps], true)) {
             return false;
         }
 
-        return $p->cae_id === $user->id || $user->role === Role::Support || $user->dataScope()->allowsOwner($p->owner_id);
+        return $p->cae_id === $user->id || $user->role === Role::Support || ($user->role !== Role::ClinicalApps && $user->dataScope()->allowsOwner($p->owner_id));
     }
 
     public function assignCae(User $by, ToumaiProgramme $p, int $caeId): void
     {
         abort_unless($this->mayWork($by, $p) && $by->role !== Role::ClinicalApps, 403, 'The Sales Exec, the RM or the NSM assigns the engineer.');
-        if (! User::whereKey($caeId)->where('role', Role::ClinicalApps->value)->where('active', true)->exists()) {
+        if (! User::whereKey($caeId)->where('company', $by->company)->where('role', Role::ClinicalApps->value)->where('active', true)->exists()) {
             throw ValidationException::withMessages(['cae_id' => 'Choose a Clinical Apps engineer.']);
         }
         $p->update(['cae_id' => $caeId]);

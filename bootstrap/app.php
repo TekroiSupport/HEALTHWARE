@@ -18,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // behind the tunnel on the same server (docs/SPEC.md section 20): trust it for https and the visitor's address
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
         // signed by the WhatsApp provider instead (docs/SPEC.md section 17)
         $middleware->validateCsrfTokens(except: ['webhooks/*']);
         $middleware->web(append: [
