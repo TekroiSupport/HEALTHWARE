@@ -18,7 +18,7 @@ class Account extends Model
 
     protected function casts(): array
     {
-        return ['beds' => 'integer', 'ots' => 'integer', 'sap_linked_at' => 'datetime', 'verified_at' => 'datetime'];
+        return ['beds' => 'integer', 'ots' => 'integer', 'sap_linked_at' => 'datetime', 'verified_at' => 'datetime', 'site_token_at' => 'datetime'];
     }
 
     /**

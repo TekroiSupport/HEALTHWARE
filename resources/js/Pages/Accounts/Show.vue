@@ -16,6 +16,7 @@ const props = defineProps({
     kolLevels: { type: Array, required: true },
     existingDoctor: { type: Object, default: null },
     canEdit: { type: Boolean, required: true },
+    canSiteQr: { type: Boolean, default: false },
     activities: { type: Object, required: true },
     sap: { type: Object, required: true },
     financials: { type: Object, default: null },
@@ -136,7 +137,10 @@ const facts = computed(() => [
                 {{ account.sapCode ? `SAP ${account.sapCode}` : 'no SAP code yet' }}
             </p>
         </div>
-        <Link v-if="canEdit" :href="`/accounts/${account.id}/edit`" class="rounded-lg border border-line bg-card px-4 py-2 font-medium">Edit</Link>
+        <div class="flex gap-2">
+            <Link v-if="canSiteQr" :href="`/accounts/${account.id}/site-qr`" class="rounded-lg border border-line bg-card px-4 py-2 font-medium">Site QR</Link>
+            <Link v-if="canEdit" :href="`/accounts/${account.id}/edit`" class="rounded-lg border border-line bg-card px-4 py-2 font-medium">Edit</Link>
+        </div>
     </div>
 
     <p v-if="status" class="mt-4 rounded-lg bg-chip px-3 py-2 text-sm" role="status">{{ status }}</p>

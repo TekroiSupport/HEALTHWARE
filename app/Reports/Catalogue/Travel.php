@@ -80,7 +80,7 @@ class Travel extends Report
             $km = VisitRules::dayKm($checkIns->map(fn (Activity $a) => ['lat' => $a->check_in_lat === null ? null : (float) $a->check_in_lat, 'lng' => $a->check_in_lng === null ? null : (float) $a->check_in_lng])->all());
 
             return ['date' => $date, 'owner' => $names[(int) $owner] ?? '—', 'planned' => $pva['planned'], 'visited' => $pva['visited'], 'missed' => $pva['missed'],
-                'unplanned' => $pva['unplanned'], 'checkIns' => $checkIns->count(), 'withLocation' => $checkIns->where('check_in_method', VisitRules::GPS)->count(),
+                'unplanned' => $pva['unplanned'], 'checkIns' => $checkIns->count(), 'withLocation' => $checkIns->whereNotNull('check_in_lat')->count(),
                 'km' => $km, 'amount' => VisitRules::travelAmount($km, $rate)];
         })->sortBy([['date', 'asc'], ['owner', 'asc']])->values()->all();
 

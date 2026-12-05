@@ -259,7 +259,10 @@ class VisitPlanController extends Controller
             'tone' => match ($state) {
                 'Done' => 'good', 'Missed', 'Cancelled' => 'bad', 'Planned', 'Rescheduled' => 'plain', default => 'brand',
             },
-            'checkIn' => $a->checked_in_at ? ($a->check_in_method === VisitRules::GPS ? 'GPS · '.$a->check_in_accuracy_m.' m' : 'No location: '.$a->check_in_note) : null,
+            'checkIn' => $a->checked_in_at ? match ($a->check_in_method) {
+                VisitRules::GPS => 'GPS · '.$a->check_in_accuracy_m.' m',
+                default => ucfirst(VisitRules::checkInLabel($a->check_in_method, $a->check_in_accuracy_m, $a->check_in_note)),
+            } : null,
             'canCheckIn' => $mine && $today && $a->status === ActivityRules::PLANNED && $a->checked_in_at === null,
             'canRemove' => $mine && $editable && $a->visit_plan_id !== null && $a->status === ActivityRules::PLANNED && $a->checked_in_at === null,
         ];

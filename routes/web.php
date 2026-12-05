@@ -31,6 +31,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SerialController;
+use App\Http\Controllers\SiteQrController;
 use App\Http\Controllers\StewardController;
 use App\Http\Controllers\TargetController;
 use App\Http\Controllers\TenderController;
@@ -213,6 +214,11 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
     Route::get('/accounts/{account}', [AccountController::class, 'show'])->whereNumber('account')->name('accounts.show');
     Route::post('/accounts/{account}/summary', [AccountController::class, 'summarise'])->whereNumber('account')->middleware('throttle:20,1')->name('accounts.summary');
+    Route::get('/accounts/{account}/site-qr', [SiteQrController::class, 'sheet'])->whereNumber('account')->name('accounts.site-qr');
+    Route::post('/accounts/{account}/site-qr', [SiteQrController::class, 'reissue'])->whereNumber('account')->name('accounts.site-qr.reissue');
+    // scanning a hospital's site QR (section 14)
+    Route::get('/c/{token}', [SiteQrController::class, 'show'])->where('token', '[A-Za-z0-9]{32}')->name('site.show');
+    Route::post('/c/{token}', [SiteQrController::class, 'checkIn'])->where('token', '[A-Za-z0-9]{32}')->middleware(['sales.write', 'throttle:30,1'])->name('site.check-in');
     Route::middleware('sales.write')->group(function () {
         Route::get('/accounts/new', [AccountController::class, 'create'])->name('accounts.create');
         Route::post('/accounts', [AccountController::class, 'store'])->name('accounts.store');

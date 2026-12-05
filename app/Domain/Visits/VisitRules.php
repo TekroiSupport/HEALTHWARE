@@ -18,6 +18,9 @@ final class VisitRules
 
     public const NO_FIX = 'NO_FIX';
 
+    /** Checked in by scanning the hospital's site QR: being there is shown by the code; the location is kept when the phone gives a good one. */
+    public const QR = 'QR';
+
     /** A fix less precise than this (metres) is not accepted as the visit's location. */
     public const MAX_ACCURACY_M = 250;
 
@@ -45,6 +48,7 @@ final class VisitRules
         return match ($in['method'] ?? null) {
             self::GPS => self::fixProblems($in['lat'] ?? null, $in['lng'] ?? null, $in['accuracy'] ?? null),
             self::NO_FIX => trim((string) ($in['note'] ?? '')) === '' ? ['note' => 'Say why there is no location.'] : [],
+            self::QR => [],
             default => ['method' => 'Check in with the location, or without it and a reason.'],
         };
     }
@@ -65,6 +69,36 @@ final class VisitRules
         }
 
         return [];
+    }
+
+    /**
+     * The location kept with a check-in: a GPS one always (it was checked), a site QR one only
+     * when the phone gave a good fix; none otherwise.
+     *
+     * @return array{lat: float, lng: float, accuracy: int}|null
+     */
+    public static function keptLocation(string $method, mixed $lat, mixed $lng, mixed $accuracy): ?array
+    {
+        if (! in_array($method, [self::GPS, self::QR], true) || self::fixProblems($lat, $lng, $accuracy) !== []) {
+            return null;
+        }
+
+        return ['lat' => round((float) $lat, 6), 'lng' => round((float) $lng, 6), 'accuracy' => (int) round((float) $accuracy)];
+    }
+
+    /**
+     * How a check-in was made, for screens: "location to 18 m", "site QR · location to 18 m",
+     * "no location: <reason>".
+     */
+    public static function checkInLabel(?string $method, ?int $accuracy, ?string $note): string
+    {
+        $where = $accuracy !== null ? "location to {$accuracy} m" : null;
+
+        return match ($method) {
+            self::QR => 'site QR'.($where ? " · {$where}" : ''),
+            self::GPS => (string) $where,
+            default => 'no location: '.$note,
+        };
     }
 
     /** Great-circle distance in km. */
