@@ -3,8 +3,12 @@
 namespace App\Providers;
 
 use Anthropic\Client as AnthropicClient;
+use App\Ai\AccountSummarizer;
+use App\Ai\ClaudeJson;
+use App\Ai\ClaudeSummarizer;
 use App\Ai\ClaudeWriter;
 use App\Ai\FollowUpWriter;
+use App\Ai\NoAiSummarizer;
 use App\Ai\NoAiWriter;
 use App\Messaging\CloudWhatsAppSender;
 use App\Messaging\LogWhatsAppSender;
@@ -40,14 +44,17 @@ class AppServiceProvider extends ServiceProvider
             default => throw new InvalidArgumentException('Unknown WHATSAPP_DRIVER: '.config('services.whatsapp.driver')),
         });
 
-        $this->app->bind(FollowUpWriter::class, fn () => match (config('services.ai.driver')) {
-            'none' => new NoAiWriter,
-            'anthropic' => new ClaudeWriter(
-                new AnthropicClient(apiKey: (string) config('services.ai.api_key'), requestOptions: ['timeout' => (float) config('services.ai.timeout'), 'maxRetries' => 2]),
-                (string) config('services.ai.model'),
-            ),
+        $this->app->bind(ClaudeJson::class, fn () => new ClaudeJson(
+            new AnthropicClient(apiKey: (string) config('services.ai.api_key'), requestOptions: ['timeout' => (float) config('services.ai.timeout'), 'maxRetries' => 2]),
+            (string) config('services.ai.model'),
+        ));
+        $ai = fn () => match (config('services.ai.driver')) {
+            'none' => false,
+            'anthropic' => true,
             default => throw new InvalidArgumentException('Unknown AI_DRIVER: '.config('services.ai.driver')),
-        });
+        };
+        $this->app->bind(FollowUpWriter::class, fn ($app) => $ai() ? new ClaudeWriter($app->make(ClaudeJson::class)) : new NoAiWriter);
+        $this->app->bind(AccountSummarizer::class, fn ($app) => $ai() ? new ClaudeSummarizer($app->make(ClaudeJson::class)) : new NoAiSummarizer);
     }
 
     /**

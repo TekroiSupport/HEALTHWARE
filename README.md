@@ -18,7 +18,7 @@ Clickable prototype for flow review: https://sivapolu.github.io/hwpl-crm-prototy
 
 ## Status
 
-Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders, Admin, the Clinical Apps desk, messaging (email and WhatsApp), follow-up drafts, the daily digest and nightly reconciliation with SAP (Phase 9). Still to come: the rest of Phase 9 (Account 360 summary, Ask TEKAI) and the automatic deploy.
+Built: phases 1 to 8 of `docs/SPEC.md` section 22 (selling, quotations, forecast and targets, demos, orders and dealers, robotic, reports and dashboards, the field app), Universe, Library, Tenders, Admin, the Clinical Apps desk, messaging (email and WhatsApp), follow-up drafts, the daily digest, nightly reconciliation with SAP and the Account 360 summary (Phase 9). Still to come: Ask TEKAI (the last of Phase 9) and the automatic deploy.
 
 ## Run it locally
 
