@@ -795,7 +795,11 @@ As built (menu "Universe", `/universe`; Admin has it too, to set the fit rules):
 - **Scores are stored** so the list sorts by fit: worked out again when a hospital's profile changes, when Admin saves a rule, and nightly (`crm:fit-scores`, 02:20) for changes made elsewhere (a doctor's KOL status, an account's departments). Rows also show the other principals for which the hospital is a prospect.
 - **"+ Lead"** opens the new-lead form with the hospital chosen.
 - **Bought lists** load with `crm:import-universe {file} [--apply] [--rejected=file]`, as not verified. Rows are left out, with the reason, when they are incomplete, outside the territory list, or look like a hospital already there (the account duplicate check).
-- Not built yet: the prototype's steward queue (merging duplicates), and "→ Campaign" / "→ Lead batch" from a segment. "+ New account must search the Universe first" waits for the account form's change.
+- **Steward queue** (`/universe/steward`, linked from Universe for Admin, Sales Support and the NSM), as in the prototype:
+  - possible duplicate hospitals (same GSTIN, same phone, or the same or a similar name in one city, as the duplicate check) and doctors (same mobile, same email, or the same or a similar name at a hospital they share; "Dr. K. Ramesh" matches "Dr. Ramesh Kumar"), each with why it matched;
+  - **Merge · keep history**: the steward ticks which to keep. Everything linked to the other moves onto it: opportunities, activities, doctors and hospitals, departments, consents, demos, tenders, orders, messages and the rest. Where both have the same row (the same doctor at the hospital, the same department) the kept record's stays. Empty details are filled from the other and remarks are joined; then the other is removed, and what it held is kept with the merge. A test checks every table pointing at hospitals or doctors is covered. Two hospitals that are both SAP customers are merged in SAP first. Old links to the merged record go to the kept one. Every merge is audited;
+  - **Different**: the pair is not offered again.
+- Not built yet: "→ Campaign" / "→ Lead batch" from a segment. "+ New account must search the Universe first" waits for the account form's change.
 
 ### 23.3 Doctors
 

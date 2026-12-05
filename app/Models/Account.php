@@ -131,4 +131,12 @@ class Account extends Model
             default => false,
         };
     }
+
+    /**
+     * @return HasMany<Opportunity, $this>
+     */
+    public function opportunities(): HasMany
+    {
+        return $this->hasMany(Opportunity::class);
+    }
 }
