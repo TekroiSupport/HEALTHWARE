@@ -697,7 +697,7 @@ As built (messaging):
 
 ## 19. SAP-side prerequisites
 
-Listed with types and sizes in `sap-setup/manifest.json`. Checked by `php artisan sap:preflight`, created by `php artisan sap:setup` (run by a consultant, never automatically on production).
+Listed with types and sizes in `sap-setup/manifest.json`. Checked by `php artisan sap:preflight` (read-only); created in SAP by HWPL's SAP consultant from the manifest, never automatically on production.
 
 | Object | Fields |
 |---|---|
