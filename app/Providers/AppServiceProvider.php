@@ -4,10 +4,13 @@ namespace App\Providers;
 
 use Anthropic\Client as AnthropicClient;
 use App\Ai\AccountSummarizer;
+use App\Ai\AskRouter;
 use App\Ai\ClaudeJson;
+use App\Ai\ClaudeRouter;
 use App\Ai\ClaudeSummarizer;
 use App\Ai\ClaudeWriter;
 use App\Ai\FollowUpWriter;
+use App\Ai\NoAiRouter;
 use App\Ai\NoAiSummarizer;
 use App\Ai\NoAiWriter;
 use App\Messaging\CloudWhatsAppSender;
@@ -55,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
         };
         $this->app->bind(FollowUpWriter::class, fn ($app) => $ai() ? new ClaudeWriter($app->make(ClaudeJson::class)) : new NoAiWriter);
         $this->app->bind(AccountSummarizer::class, fn ($app) => $ai() ? new ClaudeSummarizer($app->make(ClaudeJson::class)) : new NoAiSummarizer);
+        $this->app->bind(AskRouter::class, fn ($app) => $ai() ? new ClaudeRouter($app->make(ClaudeJson::class)) : new NoAiRouter);
     }
 
     /**

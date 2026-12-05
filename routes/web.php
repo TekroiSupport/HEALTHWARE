@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminMastersController;
 use App\Http\Controllers\AdminMessagesController;
 use App\Http\Controllers\ApprovalController;
+use App\Http\Controllers\AskController;
 use App\Http\Controllers\Auth\DealerLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\OtpController;
@@ -78,6 +79,10 @@ Route::middleware(['auth', 'two-factor', 'portal'])->group(function () {
     });
     Route::get('/notifications/{id}', [NotificationController::class, 'open'])->name('notifications.open');
     Route::get('/my-notifications', [MyNotificationsController::class, 'show'])->name('my-notifications.show');
+
+    // Ask TEKAI (docs/SPEC.md section 17)
+    Route::get('/ask', [AskController::class, 'page'])->name('ask.page');
+    Route::get('/ask/answer', [AskController::class, 'answer'])->middleware('throttle:30,1')->name('ask.answer');
 
     // Follow-up drafts (docs/SPEC.md section 14)
     Route::get('/follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');

@@ -614,6 +614,16 @@ As built (Phase 7c):
   - the facts: kind, place, territory and owner, size and departments; doctors, KOLs and consents; open opportunities (stage, principal, close month); won and lost in 12 months; the latest issued quotation and its validity; last contact, next planned, overdue; the latest demo and its feedback; open tenders; whether it is a customer in SAP. Never amounts, MSP, cost or margin;
   - with no AI it shows them as short lines, made fresh each time, with a suggested next step from rules: overdue activities first, then a quotation expiring within 14 days, then "nothing planned" on open opportunities, then a prospecting visit when there is nothing open and no contact for 90 days;
   - with AI on [D28], "Summarise" has the AI write 3 to 5 sentences and one next step from the same facts. It is kept 24 hours for that viewer, "Write again" asks anew, and an unusable answer gives the standard summary. It is labelled "AI summary" with its time.
+- As built (Ask TEKAI, Phase 9f): the question box in the top bar on a computer, and its own page under More on a phone (not for dealers). It answers set questions from the records the person may see, worked out by the CRM:
+  - **follow-ups due**: drafts waiting, overdue and today's activities;
+  - **waiting for my approval**: quotations and week plans the person decides;
+  - **quotations below MSP** waiting for approval: the number of lines below MSP and the route, never MSP itself;
+  - **demos without follow-up**: demos ended in the last 60 days with no activity on the opportunity since, other than the demo;
+  - **quotations expiring** within 14 days, and those waiting for approval;
+  - **my pipeline**: open opportunities by stage, their worth, those closing this month and those past their close date;
+  - **AR outstanding** (report R24) and **revenue this month** (report R04), read from SAP, for the roles those reports allow.
+
+  Each answer shows at most six lines, how many more, and a link to the screen with all of them. Word patterns recognise the question; an unrecognised question gets "What I can answer" with examples to tap. With AI on [D28], a question the patterns do not recognise is sent to the AI, which only chooses which set question it means: it sees the question, never the person's data. 30 questions a minute at most.
 - As built (AI, Phase 9b): the AI is off by default (`AI_DRIVER=none`) [D28]. With `AI_DRIVER=anthropic`, follow-up drafts are written by Claude (`AI_MODEL`, default `claude-opus-5-5`, low effort, a JSON answer of subject and message; on a policy decline the API retries on its default fallback model). It receives only the draft's facts: follow-up type, the Exec's name, customer, hospital, city, record and stage, product, requirement, expected close, the issued quotation's number and validity, days without contact, the last interaction and its outcome, the pending action and up to three earlier follow-up messages. Never MSP, cost, margin or amounts. Any error, refusal, empty or over-long answer gives the standard draft. The AI never sends, approves, prices or routes anything.
 
 As built (messaging):
