@@ -87,4 +87,21 @@ class VisitRulesTest extends TestCase
         $this->assertSame(['planned' => 7, 'visited' => 3, 'missed' => 2, 'open' => 2, 'unplanned' => 1, 'compliance' => 60.0], $r);
         $this->assertNull(V::planVsActual([], '2026-12-03')['compliance']);
     }
+
+    public function test_site_qr_check_in(): void
+    {
+        $base = ['status' => 'PLANNED', 'checked_in' => false, 'date' => '2026-12-15', 'today' => '2026-12-15'];
+        // the code is the proof: no location needed
+        $this->assertSame([], V::checkInProblems([...$base, 'method' => V::QR]));
+        $this->assertSame(['visit' => 'Already checked in.'], V::checkInProblems([...$base, 'checked_in' => true, 'method' => V::QR]));
+        $this->assertSame(['lat' => 17.41234, 'lng' => 78.45671, 'accuracy' => 18], V::keptLocation(V::QR, 17.41234, 78.45671, 18.2));
+        $this->assertNull(V::keptLocation(V::QR, 17.4, 78.4, 900));   // a poor fix is left out, not refused
+        $this->assertNull(V::keptLocation(V::QR, null, null, null));
+        $this->assertNull(V::keptLocation(V::NO_FIX, 17.4, 78.4, 10));
+        $this->assertSame(['lat' => 17.4, 'lng' => 78.4, 'accuracy' => 10], V::keptLocation(V::GPS, 17.4, 78.4, 10));
+        $this->assertSame('site QR · location to 18 m', V::checkInLabel(V::QR, 18, null));
+        $this->assertSame('site QR', V::checkInLabel(V::QR, null, null));
+        $this->assertSame('location to 9 m', V::checkInLabel(V::GPS, 9, null));
+        $this->assertSame('no location: basement', V::checkInLabel(V::NO_FIX, null, 'basement'));
+    }
 }

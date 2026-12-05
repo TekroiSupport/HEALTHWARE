@@ -161,13 +161,13 @@ final class Visits
             if ($problems !== []) {
                 throw ValidationException::withMessages($problems);
             }
-            $gps = $fix['method'] === VisitRules::GPS;
+            $loc = VisitRules::keptLocation($fix['method'], $fix['lat'] ?? null, $fix['lng'] ?? null, $fix['accuracy'] ?? null);
             $a->update([
                 'checked_in_at' => $at,
                 'check_in_method' => $fix['method'],
-                'check_in_lat' => $gps ? round((float) $fix['lat'], 6) : null,
-                'check_in_lng' => $gps ? round((float) $fix['lng'], 6) : null,
-                'check_in_accuracy_m' => $gps ? (int) round((float) $fix['accuracy']) : null,
+                'check_in_lat' => $loc['lat'] ?? null,
+                'check_in_lng' => $loc['lng'] ?? null,
+                'check_in_accuracy_m' => $loc['accuracy'] ?? null,
                 'check_in_note' => trim((string) ($fix['note'] ?? '')) ?: null,
             ]);
         });

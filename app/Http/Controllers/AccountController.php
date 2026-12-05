@@ -215,6 +215,8 @@ class AccountController extends Controller
             'kolLevels' => Lookup::options(LookupList::KolLevel),
             'existingDoctor' => $request->session()->get('existingDoctor'),
             'canEdit' => $request->user()->role->maySell(),
+            // the site QR sheet: the owner, managers, Sales Support, Admin (section 14)
+            'canSiteQr' => in_array($request->user()->role, [Role::Admin, Role::Support, Role::Rm, Role::Nsm], true) || $a->owner_id === $request->user()->id,
         ]);
     }
 

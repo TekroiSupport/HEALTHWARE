@@ -53,7 +53,7 @@ function href(item) {
 
 <template>
     <div class="min-h-screen bg-bg text-ink">
-        <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-card px-4">
+        <header class="sticky top-0 z-30 flex h-14 print:hidden items-center gap-3 border-b border-line bg-card px-4">
             <button
                 type="button"
                 class="rounded-md p-2 lg:hidden"
@@ -96,7 +96,7 @@ function href(item) {
         <div class="flex">
             <nav
                 id="menu"
-                class="fixed inset-y-14 left-0 z-20 w-60 overflow-y-auto border-r border-line bg-card p-3 lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-3.5rem)]"
+                class="fixed inset-y-14 left-0 z-20 w-60 print:hidden overflow-y-auto border-r border-line bg-card p-3 lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-3.5rem)]"
                 :class="open ? 'block' : 'hidden'"
                 aria-label="Main"
             >
@@ -136,7 +136,7 @@ function href(item) {
             {{ fieldStatus }} ›
         </a>
         <!-- the field app's tabs on a phone (prototype mobile.html); More opens the menu -->
-        <nav v-if="tabs.length" class="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden" :style="{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }" aria-label="Tabs">
+        <nav v-if="tabs.length" class="fixed inset-x-0 bottom-0 z-30 grid print:hidden border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden" :style="{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }" aria-label="Tabs">
             <Link
                 v-for="t in tabs"
                 :key="t.key"

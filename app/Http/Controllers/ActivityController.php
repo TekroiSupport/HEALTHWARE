@@ -87,7 +87,7 @@ class ActivityController extends Controller
                 'followUpActivityId' => $a->follow_up_activity_id,
                 'rescheduledToId' => $a->rescheduled_to_id,
                 'completedAt' => $a->completed_at?->format('d M Y, H:i'),
-                'checkedIn' => $a->checked_in_at ? $a->checked_in_at->format('d M Y, H:i').' · '.($a->check_in_method === VisitRules::GPS ? 'location to '.$a->check_in_accuracy_m.' m' : 'no location: '.$a->check_in_note) : null,
+                'checkedIn' => $a->checked_in_at ? $a->checked_in_at->format('d M Y, H:i').' · '.VisitRules::checkInLabel($a->check_in_method, $a->check_in_accuracy_m, $a->check_in_note) : null,
                 'inPlan' => $a->visit_plan_id !== null,
                 'links' => array_filter([
                     'lead' => $a->lead ? ['id' => $a->lead->id, 'name' => $a->lead->contact_name] : null,

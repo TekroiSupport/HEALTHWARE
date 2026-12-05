@@ -515,7 +515,12 @@ As built (Phase 8c, mobile approvals):
   - a match holds it as a conflict showing the matches: "Save anyway" with a reason (kept on the lead, as online) or "Discard mine";
   - the cluster comes from the PIN or city, else the chosen account's, else the person's own first cluster; with none, it fails and says to enter it on the Leads page;
   - its remarks note when it was entered on the phone.
-- Still to come: scanning a site QR to check in. Dealer-order, demo and customer-creation approvals stay online-only.
+- **Site QR check-in.**
+  - Each hospital's "Site QR" sheet (account page, for its owner, the RM, the NSM, Sales Support and Admin) is printed and put up at reception. The code is a link with a random 32-character key; "Issue a new code" replaces it, and the old sheet stops working (audited).
+  - Scanning it with the phone camera opens the check-in page for that hospital. The person's planned visits there today can be checked in, or, with none open, an unplanned visit logged with its reason (only at the person's own accounts).
+  - The check-in is recorded "by site QR". The phone's location is added when it gives a fix of 250 m or better; otherwise there is none, and none is needed: the code shows the person was there. Travel counts a QR check-in's location like a GPS one.
+  - Scanning needs signal; without it, check in from Today as before.
+- Dealer-order, demo and customer-creation approvals stay online-only.
 
 ## 15. Targets and incentives
 
